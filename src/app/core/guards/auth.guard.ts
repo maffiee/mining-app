@@ -1,14 +1,20 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { Auth, authState } from '@angular/fire/auth';
+import { map, take } from 'rxjs/operators';
 
 export const authGuard: CanActivateFn = () => {
-  const authService = inject(AuthService);
+  const auth = inject(Auth);
   const router = inject(Router);
 
-  if (authService.isAuthenticated()) {
-    return true;
-  }
-
-  return router.createUrlTree(['/login']);
+  // Wait for Firebase to finish restoring session
+  return authState(auth).pipe(
+    take(1), // take first emit after restore
+    map(user => {
+      if (user) {
+        return true; // logged in, allow
+      }
+      return router.createUrlTree(['/login']); // not logged in
+    })
+  );
 };

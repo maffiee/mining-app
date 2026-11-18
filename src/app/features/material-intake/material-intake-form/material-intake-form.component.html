@@ -1,77 +1,65 @@
-<!-- Overlay: bg-black/60 = darker like your other forms -->
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-">
+<div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/40">
   <div class="absolute inset-0" (click)="close()"></div>
+  <div class="relative w-full max-w-md bg-white rounded-xl flex flex-col max-h- overflow-hidden shadow-2xl border border-gray-200">
 
-<!-- Modal: bg-white opacity-100 = solid, opacity 1 -->
-<div class="relative w- max-w- mx-auto bg-white rounded-2xl flex flex-col max-h- overflow-hidden shadow-2xl border border-[#E5E5E7] opacity-100 bg-white">
-
-  <div class="flex items-center justify-between border-b border-[#E5E5E7] px-5 py-4 shrink-0 bg-white">
-    <div class="min-w-0">
-      <h2 class="text- font-semibold tracking-tight text-[#1D1D1F] truncate">New Material Intake</h2>
-      <p class="mt-0.5 text- text-[#6E6E73]">Record material received from a customer.</p>
+    <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+      <div>
+        <h2 class="text- font-semibold text-black">{{ isEditMode ? 'Edit Intake' : 'New RAW Intake' }}</h2>
+        <p class="text- text-gray-500 mt-0.5">Raw ore from location</p>
+      </div>
+      <button type="button" (click)="close()" class="h-6 w-6 flex items-center justify-center rounded-full bg-white border border-gray-200 text-black"><i class="bi bi-x-lg text-"></i></button>
     </div>
-    <button type="button" (click)="close()" class="ml-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#6E6E73]">
-      <i class="bi bi-x-lg text-xs"></i>
-    </button>
+
+    <form [formGroup]="materialIntakeForm" (ngSubmit)="save()" class="flex flex-col flex-1 overflow-hidden bg-white">
+      <div class="flex-1 overflow-y-auto space-y-3 p-4">
+
+        <div>
+          <label class="mb-1 block text- font-medium text-black">Customer *</label>
+          <select formControlName="customerId" (change)="onCustomerChange()" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black focus:ring-0">
+            <option value="">Select customer</option>
+            @for (c of customerList(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text- font-medium text-black">Location *</label>
+            <select formControlName="locationId" (change)="onLocationChange()" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
+              <option value="">Select location</option>
+              @for (loc of locations(); track loc.id) { <option [value]="loc.id">{{ loc.name }}</option> }
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text- font-medium text-black">Date *</label>
+            <input type="date" formControlName="date" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text- font-medium text-black">RAW Qty (kg) *</label>
+            <input type="number" formControlName="quantity" min="1" placeholder="50" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black placeholder:text-gray-400 outline-none focus:border-black">
+          </div>
+          <div>
+            <label class="mb-1 block text- font-medium text-black">Unit</label>
+            <select formControlName="unit" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
+              <option value="kg">kg</option><option value="bags">Bags</option><option value="tons">Tons</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text- font-medium text-black">Notes</label>
+          <textarea formControlName="notes" rows="2" placeholder="Optional" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black placeholder:text-gray-400 outline-none focus:border-black resize-none"></textarea>
+        </div>
+
+        @if (errorMessage) { <div class="rounded-md border border-red-300 bg-white px-3 py-2 text- text-red-600">{{ errorMessage }}</div> }
+      </div>
+
+      <div class="flex gap-2 border-t border-gray-200 p-3 bg-white">
+        <button type="button" (click)="close()" class="flex-1 h-9 rounded-full border border-gray-300 bg-white text- font-medium text-black">Cancel</button>
+        <button type="submit" [disabled]="loading" class="flex-1 h-9 rounded-full bg-black text-white text- font-medium disabled:opacity-40">{{ loading ? 'Saving...' : isEditMode ? 'Update' : 'Save' }}</button>
+      </div>
+    </form>
   </div>
-
-  <form [formGroup]="materialIntakeForm" (ngSubmit)="save()" class="flex flex-col flex-1 overflow-hidden bg-white">
-    
-    <div class="flex-1 overflow-y-auto space-y-4 p-4 bg-white">
-
-      <div>
-        <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Customer</label>
-        <select formControlName="customerId" (change)="onCustomerChange()" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none focus:border-[#B89E65]">
-          <option value="">Select a customer</option>
-          @for (customer of customerList(); track customer.id) {
-            <option [value]="customer.id">{{ customer.name }}</option>
-          }
-        </select>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <div>
-          <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Material Type</label>
-          <select formControlName="materialType" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none focus:border-[#B89E65]">
-            <option value="Mixed Ore">Raw</option>
-          </select>
-        </div>
-        <div>
-          <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Date</label>
-          <input type="date" formControlName="date" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none focus:border-[#B89E65]">
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <div>
-          <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Quantity</label>
-          <input type="number" formControlName="quantity" min="1" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none focus:border-[#B89E65]">
-        </div>
-        <div>
-          <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Unit</label>
-          <select formControlName="unit" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none focus:border-[#B89E65]">
-            <option value="bags">Bags</option>
-            <option value="kg">Kilograms</option>
-            <option value="tons">Tons</option>
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label class="mb-1.5 block text- font-medium text-[#1D1D1F]">Notes</label>
-        <textarea formControlName="notes" rows="2" placeholder="Optional notes..." class="w-full resize-none rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- text-[#1D1D1F] outline-none placeholder:text-[#6E6E73] focus:border-[#B89E65]"></textarea>
-      </div>
-
-      @if (errorMessage) {
-        <div class="rounded-xl bg-red-50 px-3 py-2.5 text- text-red-700">{{ errorMessage }}</div>
-      }
-    </div>
-
-    <div class="flex gap-2.5 border-t border-[#E5E5E7] p-3 bg-white shrink-0">
-      <button type="button" (click)="close()" class="flex-1 rounded-full border border-[#E5E5E7] bg-white py-2.5 text- font-medium text-[#1D1D1F] hover:bg-[#F5F5F7]">Cancel</button>
-      <button type="submit" [disabled]="loading" class="flex-1 rounded-full bg-[#1D1D1F] py-2.5 text- font-medium text-white hover:bg-[#333] disabled:opacity-50">{{ loading ? 'Saving...' : 'Save Intake' }}</button>
-    </div>
-
-  </form>
-</div>
 </div>

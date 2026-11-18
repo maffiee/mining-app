@@ -4,38 +4,32 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AuditLogService } from '../../core/services/audit-log.service';
 import type { MaterialIntake } from './material-intake.model';
-
-type LegacyMaterialIntake = MaterialIntake & {
-  tonnage?: number;
-  costPerTon?: number;
-  totalCost?: number;
-  supplierName?: string;
-  date?: string;
-};
+import {MineralOutput} from "../mineral-processing/mineral-processing.model";
 
 @Injectable({ providedIn: 'root' })
 export class MaterialIntakeService {
   private readonly firestore = inject(Firestore);
   private readonly audit = inject(AuditLogService);
 
-  private col = collection(this.firestore, 'materialIntakes');
+  // FIX: col() method to avoid Firestore injection error
+  private col() { return collection(this.firestore, 'materialIntakes'); }
 
   getAll(): Observable<MaterialIntake[]> {
-    const q = query(this.col, orderBy('createdAt', 'desc'));
-
+    const q = query(this.col(), orderBy('createdAt', 'desc'));
     return (collectionData(q, { idField: 'id' }) as Observable<any[]>).pipe(
-      map((items) => items.map((item) => ({
+      map(items => items.map(item => ({
         id: item.id ?? '',
         customerId: item.customerId ?? '',
-        customerName: item.customerName ?? item.supplierName ?? 'Unknown customer',
-        materialType: item.materialType ?? '',
+        customerName: item.customerName ?? item.supplierName ?? 'Unknown',
+        locationId: item.locationId ?? '',
+        locationName: item.locationName ?? item.location ?? '',
         quantity: Number(item.quantity ?? item.tonnage ?? 0),
         unit: item.unit ?? 'kg',
         date: item.date ?? item.intakeDate ?? new Date().toISOString().split('T')[0],
         notes: item.notes ?? '',
         status: item.status ?? 'pending',
         createdAt: item.createdAt,
-      })))
+      } as MaterialIntake)))
     );
   }
 
@@ -43,51 +37,29 @@ export class MaterialIntakeService {
     return this.getAll();
   }
 
-  async create(data: LegacyMaterialIntake) {
-    const tonnage = data.tonnage ?? 0;
-    const costPerTon = data.costPerTon ?? 0;
-    const payload = { ...data, totalCost: tonnage * costPerTon, createdAt: serverTimestamp() };
-    const ref = await addDoc(this.col, payload);
-    
-    await this.audit.log({
-      action: 'CREATE',
-      collection: 'materialIntakes',
-      recordId: ref.id,
-      description: `Added intake ${tonnage}T ${data.materialType} @ ₦${costPerTon}/T = ₦${payload.totalCost}`,
-    });
-  }
-
   async createMaterialIntake(data: Omit<MaterialIntake, 'id' | 'createdAt'>): Promise<string> {
-    const ref = await addDoc(this.col, { ...data, createdAt: serverTimestamp() });
+    const ref = await addDoc(this.col(), { ...data, createdAt: serverTimestamp() });
     await this.audit.log({
       action: 'CREATE',
       collection: 'materialIntakes',
       recordId: ref.id,
-      description: `Received ${data.quantity} ${data.unit} ${data.materialType} from ${data.customerName}`,
+      description: `RAW Intake ${data.quantity}kg from ${data.locationName} - Customer: ${data.customerName}`,
     });
     return ref.id;
   }
 
-  async update(id: string, data: Partial<LegacyMaterialIntake>) {
+  async update(id: string, data: Partial<MaterialIntake>) {
     const docRef = doc(this.firestore, 'materialIntakes', id);
     const oldSnap = await getDoc(docRef);
     const oldData = oldSnap.exists() ? oldSnap.data() as any : null;
 
-    const updatePayload: any = { ...data };
-    if (data.tonnage || data.costPerTon) {
-      const ton = data.tonnage ?? oldData?.tonnage ?? 0;
-      const cost = data.costPerTon ?? oldData?.costPerTon ?? 0;
-      updatePayload.totalCost = ton * cost;
-    }
-    updatePayload.updatedAt = serverTimestamp();
-
-    await updateDoc(docRef, updatePayload);
+    await updateDoc(docRef, { ...data, updatedAt: serverTimestamp() });
 
     await this.audit.log({
       action: 'UPDATE',
       collection: 'materialIntakes',
       recordId: id,
-      description: `Updated intake ${oldData?.materialType} from ${oldData?.tonnage ?? oldData?.quantity}T to ${data.tonnage ?? oldData?.tonnage ?? oldData?.quantity}T`,
+      description: `Updated RAW intake ${oldData?.quantity}kg -> ${data.quantity ?? oldData?.quantity}kg | ${oldData?.locationName} -> ${data.locationName ?? oldData?.locationName}`,
       before: oldData,
       after: data,
     });
@@ -97,13 +69,21 @@ export class MaterialIntakeService {
     return this.update(id, data);
   }
 
-  async markAsCompleted(id: string) {
-    const docRef = doc(this.firestore, 'materialIntakes', id);
-    await updateDoc(docRef, {
-      status: 'completed',
-      updatedAt: serverTimestamp(),
-    });
-  }
+ async markAsCompleted(id: string) {
+  const docRef = doc(this.firestore, 'materialIntakes', id);
+  const snap = await getDoc(docRef);
+  if (!snap.exists()) throw new Error('Intake not found');
+  const intake = snap.data() as any;
+
+  await updateDoc(docRef, { status: 'completed', updatedAt: serverTimestamp() });
+
+  await this.audit.log({
+    action: 'UPDATE',
+    collection: 'materialIntakes',
+    recordId: id,
+    description: `Marked intake for ${intake.customerName || intake.customer || 'Customer'} from ${intake.locationName || intake.location || ''} (${intake.quantity || intake.totalWeight || intake.weight || 0}kg) as completed - moved to processing`,
+  });
+}
 
   async delete(id: string) {
     const docRef = doc(this.firestore, 'materialIntakes', id);
@@ -116,8 +96,35 @@ export class MaterialIntakeService {
       action: 'DELETE',
       collection: 'materialIntakes',
       recordId: id,
-      description: `Deleted intake ${oldData?.tonnage}T ${oldData?.materialType} ₦${oldData?.totalCost}`,
+      description: `Deleted RAW intake ${oldData?.quantity}kg from ${oldData?.locationName} - Customer ${oldData?.customerName}`,
       before: oldData,
     });
   }
+
+
+  async getById(id: string): Promise<MaterialIntake | null> {
+    const docRef = doc(this.firestore, 'materialIntakes', id);
+    const snap = await getDoc(docRef);
+
+    if (!snap.exists()) {
+      return null;
+    }
+
+    const item = snap.data() as Partial<MaterialIntake>;
+
+    return {
+      id: snap.id,
+      customerId: item.customerId ?? '',
+      customerName: item.customerName ?? 'Unknown',
+      locationId: item.locationId ?? '',
+      locationName: item.locationName ??  '',
+      quantity: Number(item.quantity ??  0),
+      unit: item.unit ?? 'kg',
+      date: item.date ??  new Date().toISOString().split('T')[0],
+      notes: item.notes ?? '',
+      status: item.status ?? 'pending',
+      createdAt: item.createdAt,
+    } as MaterialIntake;
+  }
 }
+

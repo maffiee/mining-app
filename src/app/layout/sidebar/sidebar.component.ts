@@ -27,7 +27,7 @@ export class SidebarComponent {
     label: 'Dashboard',
     icon: 'bi bi-speedometer2',
     route: '/app/dashboard',
-    
+
   },
   {
     label: 'Customers',
@@ -93,7 +93,7 @@ export class SidebarComponent {
     route: '/app/staff-payment',
     ownerOnly: true
   },
-  
+
   {
     label: 'Daily Report',
     icon: 'bi bi-journal-text',
@@ -109,18 +109,27 @@ export class SidebarComponent {
     label: 'Mineral List',
     icon: 'bi bi-list-ul',
     route: '/app/mineral-list',
+    ownerOnly: true
   },
   {
     label: 'Location',
     icon: 'bi bi-geo-alt-fill',
     route: '/app/location',
+    ownerOnly: true
   },
   {
     label: 'Mineral Pricing',
     icon: 'bi bi-cash-stack',
     route: '/app/mineral-pricing',
+    ownerOnly: true
+  },
+  {
+    label: 'Settings',
+    icon: 'bi bi-gear-fill',
+    route: '/app/settings',
+    ownerOnly: true
   }
-  
+
 
 ];
 

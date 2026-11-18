@@ -1,51 +1,67 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule  } from '@angular/forms'; 
+import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MaterialIntakeService } from '../material-intake.service';
 import { MaterialIntake } from '../material-intake.model';
 import { CustomerService } from '../../customers/customer.service';
 import { Customer } from '../../customers/customer.model';
+import { LocationService } from '../../location/location.service';
+import { ToastService } from 'src/app/core/services/toast';
 
 @Component({
   selector: 'app-material-intake-form',
   standalone: true,
   imports: [ReactiveFormsModule],
   templateUrl: './material-intake-form.component.html',
-  styleUrls: ['./material-intake-form.component.scss'],
 })
-export class MaterialIntakeFormComponent  implements OnInit {
-
+export class MaterialIntakeFormComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly customerService = inject(CustomerService);
+  private readonly locationService = inject(LocationService);
   private readonly dialogRef = inject(MatDialogRef<MaterialIntakeFormComponent>);
   private readonly materialIntakeService = inject(MaterialIntakeService);
+  public data = inject<MaterialIntake | null>(MAT_DIALOG_DATA);
+  private toast = inject(ToastService);
 
-  public data = inject<any | null>(MAT_DIALOG_DATA);
   readonly customerList = signal<Customer[]>([]);
+  readonly locations = signal<any[]>([]);
 
   loading = false;
   errorMessage = '';
 
-  readonly materialIntakeForm = this.fb.nonNullable.group({
-    customerName: ['', Validators.required],
-    customerId: ['', Validators.required],
-    materialType: ['', Validators.required],
-    quantity: 0,
-    unit: ['', Validators.required],
-    date: [new Date().toISOString().split('T')[0], Validators.required],
-    notes: [''],
-  });
-
-  get isEidiMode(): boolean {
-    return !!this.data;
+  readonly materialIntakeForm: any;
+  constructor() {
+    this.materialIntakeForm = this.fb.nonNullable.group({
+      customerName: ['', Validators.required],
+      customerId: ['', Validators.required],
+      locationId: ['', Validators.required],
+      locationName: ['', Validators.required],
+      quantity: [0, [Validators.required, Validators.min(1)]],
+      unit: ['kg', Validators.required],
+      date: [new Date().toISOString().split('T')[0], Validators.required],
+      notes: [''],
+    });
   }
 
-  ngOnInit(): void {
+  get isEditMode(): boolean { return !!this.data; }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const result: any = this.locationService.getAll();
+      if (result && typeof result.then === 'function') {
+        const locs = await result;
+        this.locations.set(locs || []);
+      } else if (result && typeof result.subscribe === 'function') {
+        result.subscribe((locs: any) => this.locations.set(locs || []));
+      }
+    } catch (e) { console.error('Failed to load locations', e); }
+
     if (this.data) {
       this.materialIntakeForm.patchValue({
         customerName: this.data.customerName,
         customerId: this.data.customerId,
-        materialType: this.data.materialType,
+        locationId: (this.data as any).locationId,
+        locationName: (this.data as any).locationName,
         quantity: Number(this.data.quantity),
         unit: this.data.unit,
         date: this.data.date,
@@ -53,74 +69,56 @@ export class MaterialIntakeFormComponent  implements OnInit {
       });
     }
 
-    this.customerService.getCustomers().subscribe((customers) => {
+    this.customerService.getCustomers().subscribe(customers => {
       this.customerList.set(customers);
-
-      const selectedCustomerId = this.materialIntakeForm.get('customerId')?.value || this.data?.customerId;
-      const match = customers.find((customer) => customer.id === selectedCustomerId);
-
-      if (match) {
-        this.materialIntakeForm.patchValue({
-          customerName: match.name,
-          customerId: match.id,
-        });
-      }
+      const selectedId = this.materialIntakeForm.get('customerId')?.value || this.data?.customerId;
+      const match = customers.find(c => c.id === selectedId);
+      if (match) this.materialIntakeForm.patchValue({ customerName: match.name, customerId: match.id });
     });
   }
 
   onCustomerChange(): void {
-    const selectedCustomerId = this.materialIntakeForm.get('customerId')?.value;
-    const selectedCustomer = this.customerList().find((customer) => customer.id === selectedCustomerId);
-
-    if (selectedCustomer) {
-      this.materialIntakeForm.patchValue({
-        customerId: selectedCustomer.id,
-        customerName: selectedCustomer.name,
-      });
-    }
+    const id = this.materialIntakeForm.get('customerId')?.value;
+    const cust = this.customerList().find(c => c.id === id);
+    if (cust) this.materialIntakeForm.patchValue({ customerId: cust.id, customerName: cust.name });
   }
 
-  close(): void {
-    this.dialogRef.close();
+  onLocationChange(): void {
+    const id = this.materialIntakeForm.get('locationId')?.value;
+    const loc = this.locations().find((l: any) => l.id === id);
+    if (loc) this.materialIntakeForm.patchValue({ locationId: loc.id, locationName: loc.name });
   }
+
+  close(): void { this.dialogRef.close(); }
 
   async save(): Promise<void> {
-    if (this.materialIntakeForm.invalid) {
-      this.materialIntakeForm.markAllAsTouched();
-      return;
-    }
-
+    if (this.materialIntakeForm.invalid) { this.materialIntakeForm.markAllAsTouched(); return; }
     this.loading = true;
-    this.errorMessage = '';
-    
     try {
       const raw = this.materialIntakeForm.getRawValue();
-
-      // map form -> expected API payload and ensure required fields exist
       const payload = {
-        ...raw,
         customerId: raw.customerId,
         customerName: raw.customerName,
+        locationId: raw.locationId,
+        locationName: raw.locationName,
         quantity: Number(raw.quantity),
-        status: this.data?.status ?? 'pending',
+        unit: raw.unit,
+        date: raw.date,
+        notes: raw.notes,
+        status: (this.data?.status ?? 'pending') as any,
       } as Omit<MaterialIntake, 'id' | 'createdAt'>;
 
-      //Edit
       if (this.data) {
-        await this.materialIntakeService.updateMaterialIntake(this.data.id, payload);
-        this.materialIntakeForm.reset();
-        this.dialogRef.close();
-        return;
+        await this.materialIntakeService.update(this.data.id, payload);
+        this.toast.success('Intake updated successfully.');
+        this.dialogRef.close({ saved: true, isEdit: true, id: this.data.id, intake: { ...payload, id: this.data.id } });
+      } else {
+        const newId: string = await this.materialIntakeService.createMaterialIntake(payload);
+        this.toast.success('Intake created successfully.');
+        this.dialogRef.close({ saved: true, isEdit: false, id: newId, intake: { ...payload, id: newId } });
       }
-      const id = await this.materialIntakeService.createMaterialIntake(payload);
-      this.materialIntakeForm.reset();
-      this.dialogRef.close();
-    } catch (error) {
-      this.errorMessage = this.isEidiMode ? 'Unable to update material intake.' : 'Unable to create material intake.';
-    } finally {
-      this.loading = false;
-    }
-    
+    } catch (e) {
+      this.toast.error('Unable to save intake.');
+    } finally { this.loading = false; }
   }
-
 }

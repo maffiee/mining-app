@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { IonContent, IonHeader, IonToolbar } from '@ionic/angular/standalone';
+import { IonContent } from '@ionic/angular/standalone';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { MineralInventoryService } from './mineral-inventory.service';
@@ -8,36 +8,34 @@ import { MineralInventoryService } from './mineral-inventory.service';
 @Component({
   selector: 'app-mineral-inventory-list',
   standalone: true,
-  imports: [IonToolbar, IonHeader, IonContent, FormsModule, DecimalPipe, DatePipe],
+  imports: [IonContent, FormsModule, DecimalPipe, DatePipe],
   templateUrl: './mineral-inventory.page.html',
 })
 export class MineralInventoryPage {
   private readonly service = inject(MineralInventoryService);
-
-  readonly inventory = toSignal(this.service.getAll(), {
-    initialValue: [],
-  });
-
+  readonly inventory = toSignal(this.service.getAll(), { initialValue: [] as any[] });
   readonly searchTerm = signal('');
 
   readonly filteredInventory = computed(() => {
-    const search = this.searchTerm().trim().toLowerCase();
-    if (!search) return this.inventory();
-    return this.inventory().filter(i => i.mineralType.toLowerCase().includes(search));
+    const s = this.searchTerm().trim().toLowerCase();
+    if (!s) return this.inventory();
+    return this.inventory().filter((i: any) => 
+      i.mineralName?.toLowerCase().includes(s) || 
+      i.mineralType?.toLowerCase().includes(s) ||
+      i.grade?.toLowerCase().includes(s)
+    );
   });
 
-
-  async fixInventory(): Promise<void> {
-    await this.service.recalculateAll();
-    alert('Inventory recalculated from all processing records');
-  }
-  // Optional: quick total
   readonly totals = computed(() => {
     const list = this.inventory();
-    return {
-      monazite: list.find(x => x.mineralType === 'monazite')?.totalQuantity?? 0,
-      zircon: list.find(x => x.mineralType === 'zircon')?.totalQuantity?? 0,
-      iron: list.find(x => x.mineralType === 'iron')?.totalQuantity?? 0,
-    };
+    let total = 0;
+    list.forEach((x: any) => total += Number(x.totalQuantity || 0));
+    return { total, count: list.length };
   });
+
+  async fixInventory() {
+    if (!confirm('Recalculate all inventory from processing & sales?')) return;
+    await this.service.recalculateAll();
+    alert('Inventory recalculated');
+  }
 }

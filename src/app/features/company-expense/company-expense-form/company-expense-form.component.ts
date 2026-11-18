@@ -2,6 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CompanyExpenseService } from '../company-expense.service';
+import { ToastService } from 'src/app/core/services/toast';
 
 @Component({
   selector: 'app-company-expense-form',
@@ -12,7 +13,8 @@ import { CompanyExpenseService } from '../company-expense.service';
 export class CompanyExpenseFormComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(CompanyExpenseService);
-  private readonly dialogRef = inject(MatDialogRef<CompanyExpenseFormComponent>);
+  private readonly dialogRef = inject(MatDialogRef<CompanyExpenseFormComponent>); 
+  private readonly toast = inject(ToastService);
 
   // NEW: receive expense for editing
   readonly data = inject(MAT_DIALOG_DATA, { optional: true }) as any;
@@ -57,8 +59,10 @@ export class CompanyExpenseFormComponent implements OnInit {
 
       if (this.isEdit) {
         await this.service.update(this.data.id, payload);
+        this.toast.success('Expense updated successfully');
       } else {
         await this.service.create(payload);
+        this.toast.success('Expense created successfully');
       }
       this.dialogRef.close(true);
     } finally { this.loading = false; }

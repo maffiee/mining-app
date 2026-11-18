@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { LocationService, LocationModel } from '../location.service';
+import { ToastService } from 'src/app/core/services/toast';
 
 @Component({
   selector: 'app-location-form',
@@ -15,6 +16,7 @@ export class LocationFormComponent implements OnInit {
   private service = inject(LocationService);
   private dialogRef = inject(MatDialogRef<LocationFormComponent>);
   public data = inject(MAT_DIALOG_DATA) as { location?: LocationModel } | null;
+  private toast = inject(ToastService);
 
   form!: FormGroup;
   isEditMode = false;
@@ -36,11 +38,14 @@ export class LocationFormComponent implements OnInit {
     try {
       if (this.isEditMode) {
         await this.service.update(this.data!.location!.id!, this.form.value);
+        this.toast.success('Location updated successfully');
       } else {
         await this.service.create(this.form.value.name);
+        this.toast.success('Location created successfully');
       }
       this.dialogRef.close({ reload: true });
     } catch (e: any) {
+      this.toast.error('Unable to save location');
       this.errorMessage = e.message;
     }
     this.loading = false;

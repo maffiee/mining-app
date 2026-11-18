@@ -1,85 +1,132 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { IonContent } from '@ionic/angular/standalone';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, CommonModule } from '@angular/common';
 import { CustomerSettlementService } from './customer-settlement.service';
 import { CustomerSettlementFormComponent } from './customer-settlement-form/customer-settlement-form.component';
 import { CustomerPaymentService } from '../customer-payment/customer-payment.service';
 import { CustomerPaymentFormComponent } from '../customer-payment/customer-payment-form/customer-payment-form.component';
+import { AuthService } from '../../core/services/auth.service';
+import { Router, ActivatedRoute } from '@angular/router';
+import {Subscription} from "rxjs";
+import { ToastService} from "../../core/services/toast";
+import  { MineralProcessingService} from "../mineral-processing/mineral-processing-service";
 
 @Component({
   selector: 'app-customer-settlement-list',
   standalone: true,
-  imports: [IonContent, FormsModule, DecimalPipe],
+  imports: [IonContent, FormsModule, DecimalPipe, CommonModule],
   templateUrl: './customer-settlement.page.html',
 })
-export class CustomerSettlementPage {
+export class CustomerSettlementPage implements OnInit, OnDestroy {
   private readonly settlementService = inject(CustomerSettlementService);
   private readonly customerPaymentService = inject(CustomerPaymentService);
   private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly processingService = inject(MineralProcessingService);
 
-  // All settlements
-  readonly settlements = toSignal(this.settlementService.getAll(), {
-    initialValue: [] as any[],
-  });
+  private querySub?: Subscription;
+  private modalOpen = false;
+  private handledId: string | null = null;
 
-  // All customer payments - THIS IS THE FIX
-  readonly payments = toSignal(this.customerPaymentService.getAll(), {
-    initialValue: [] as any[],
-  });
-
+  readonly settlements = toSignal(this.settlementService.getAll(), { initialValue: [] as any[] });
+  readonly payments = toSignal(this.customerPaymentService.getAll(), { initialValue: [] as any[] });
   readonly searchTerm = signal('');
 
-  // Only fully paid settlements should be treated as paid.
-  readonly paidSettlementIds = computed(() => {
-    const paidIds = this.settlements()
-      .filter((settlement: any) => this.isSettlementFullyPaid(settlement))
-      .map((settlement: any) => settlement.id);
+  canEditCustomerSettlement(): boolean {
+    return this.auth.isOwner();
+  }
 
-    return new Set(paidIds);
-  });
+  ngOnInit() {
+    this.querySub = this.route.queryParamMap.subscribe(params => {
+      const processingId = params.get('processingId');
+      if (!processingId || processingId === this.handledId || this.modalOpen) return;
+      this.handledId = processingId;
+      this.openSettlementForProcessing(processingId);
 
-  // Filtered by search
+    })
+  }
+  ngOnDestroy(): void { this.querySub?.unsubscribe(); }
+
+  private clearParam(): void {
+    this.handledId = null;
+    this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
+  }
+
+  /* TO GET BY PROCESSING ID */
+
+  private async openSettlementForProcessing(processingId: string): Promise<void> {
+    try {
+      const processing = await this.processingService.getById(processingId);
+      if (!processing) { this.toast.error('Processing record not found'); this.clearParam(); return;}
+
+      this.modalOpen = true;
+      const ref = this.dialog.open(CustomerSettlementFormComponent, {
+        width: '750px', maxWidth: '95w',
+        data: {processingId: processing.id, processing}
+      });
+      ref.afterClosed().subscribe((result: any) => { this.modalOpen = false; this.clearParam();
+        if (result?.saved && result?.settlementId) {
+          this.router.navigate(['/app/customer-payment'], {
+            queryParams: { settlementId: result.settlementId },
+          });
+        }
+      });
+    } catch (e) {
+      console.error('Failed to open settlement for processing', e);
+      this.toast.error('Failed to open settlement for processing');
+    }
+  }
+
   readonly filteredSettlements = computed(() => {
     const search = this.searchTerm().trim().toLowerCase();
     if (!search) return this.settlements();
-    return this.settlements().filter((settlement: any) =>
-      settlement.customerName.toLowerCase().includes(search)
-    );
+    return this.settlements().filter((s: any) => s.customerName.toLowerCase().includes(search) || (s.locationName || '').toLowerCase().includes(search));
   });
 
-  isSettlementFullyPaid(settlement: any): boolean {
-    if (!settlement) {
-      return false;
-    }
-
-    return settlement.status === 'paid' || Number(settlement.balance ?? 0) <= 0;
-  }
-
-  isSettlementPaid(settlementId: string): boolean {
-    const settlement = this.settlements().find((item: any) => item.id === settlementId);
-    return settlement ? this.isSettlementFullyPaid(settlement) : false;
+  isSettlementFullyPaid(s: any): boolean { return s.status === 'paid' || Number(s.balance ?? 0) <= 0; }
+  isSettlementPaid(id: string): boolean {
+    const s = this.settlements().find((x: any) => x.id === id);
+    return s ? this.isSettlementFullyPaid(s) : false;
   }
 
   openAddSettlement(): void {
-    this.dialog.open(CustomerSettlementFormComponent, {
-      width: '650px',
-      maxWidth: '95vw',
+    this.dialog.open(CustomerSettlementFormComponent, { width: '750px', maxWidth: '95vw',  });
+  }
+
+  openCustomerSettlementForm(): void {
+    const dialogRef = this.dialog.open(CustomerSettlementFormComponent, {
+      width: '750px', maxWidth: '95vw', disableClose: true,
+    });
+
+    dialogRef.afterClosed().subscribe((result: any) => {
+      if (!result?.saved || !result?.settlementId){
+        return;
+      }
+
+      this.router.navigate(['/app/customer-payment'], {
+        queryParams: {
+          settlementId: result?.settlementId,
+        },
+      });
     });
   }
 
-  openPay(settlement: any): void {
-    if (this.isSettlementPaid(settlement.id)) {
-      alert('This settlement already paid');
-      return;
-    }
+  // openPay(settlement: any): void {
+  //   if (this.isSettlementPaid(settlement.id)) { alert('Already paid'); return; }
+  //   this.dialog.open(CustomerPaymentFormComponent, { width: '500px', data: settlement });
+  // }
 
-    // Open payment form with settlement data
+  openPay(settlement: any): void {
+    if (this.isSettlementPaid(settlement.id)) { alert('Already paid'); return; }
     this.dialog.open(CustomerPaymentFormComponent, {
-      width: '500px',
-      data: settlement,
+      width: '650px', maxWidth: '95vw', panelClass: 'rounded-2xl',
+      data: { settlementId: settlement.id, settlement }
     });
   }
 }

@@ -5,6 +5,8 @@ import { IonContent, IonHeader } from '@ionic/angular/standalone';
 import { MatDialog } from '@angular/material/dialog';
 import { LocationService, LocationModel } from './location.service';
 import { LocationFormComponent } from './location-form/location-form.component';
+import { ToastService } from 'src/app/core/services/toast';
+import { AlertService } from 'src/app/core/services/alert';
 
 @Component({
   selector: 'app-location',
@@ -15,6 +17,8 @@ import { LocationFormComponent } from './location-form/location-form.component';
 export class LocationPage implements OnInit {
   private service = inject(LocationService);
   private dialog = inject(MatDialog);
+  private readonly toast = inject(ToastService);
+  private readonly alert = inject(AlertService);
 
   locations: LocationModel[] = [];
   filteredLocations: LocationModel[] = [];
@@ -51,12 +55,29 @@ export class LocationPage implements OnInit {
   async toggleActive(loc: LocationModel) {
     try {
       await this.service.toggleActive(loc.id!, !(loc.isActive!==false));
+      this.toast.success('Location status updated successfully');
       await this.getAll();
-    } catch(e:any){ alert(e.message); }
+    } catch(e:any){ 
+      await this.alert.info(e?.message ?? 'Unable to update location status.');
+     }
   }
 
   async deleteLocation(id: string) {
-    if(!confirm('Delete this location?')) return;
-    try { await this.service.delete(id); await this.getAll(); } catch(e:any){ alert(e.message); }
+  const confirmed = await this.alert.confirm(
+    'Are you sure you want to delete this location? This cannot be undone.',
+    'Delete location?',
+    'Delete',
+    'Cancel',
+    'danger' // <- makes button red
+  );
+  if (!confirmed) return;
+
+  try {
+    await this.service.delete(id);
+    this.toast.danger('Location deleted successfully');
+    await this.getAll();
+  } catch (e: any) {
+    await this.alert.info(e?.message ?? 'Unable to delete location.', 'Error');
   }
+}
 }

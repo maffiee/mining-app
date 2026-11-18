@@ -4,6 +4,9 @@ import { IonContent, IonHeader, IonToolbar } from '@ionic/angular/standalone';
 import { BuyerService } from '../../core/services/buyer.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { WhatsappService } from '../../core/services/whatsapp.service';
+import { AuthService } from 'src/app/core/services/auth.service';
+import { ToastService} from "../../core/services/toast";
+import { AlertService} from "../../core/services/alert";
 
 @Component({
   selector: 'app-buyer-ledger',
@@ -14,6 +17,17 @@ import { WhatsappService } from '../../core/services/whatsapp.service';
 export class BuyerLedgerPage {
   private buyerService = inject(BuyerService);
   private whatsapp = inject(WhatsappService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly alerts = inject(AlertService);
+
+  showPayModal = signal(false);
+  selectedBuyer = signal<any>(null);
+  payAmount = signal(0);
+  payMethod = signal('cash');
+  paying = signal(false);
+
+  isSuperAdmin = this.auth.isOwner;
 
   buyers = toSignal(this.buyerService.getAll(), { initialValue: [] as any[] });
   ledgers = toSignal(this.buyerService.getAllLedgers(), { initialValue: [] as any[] });
@@ -28,6 +42,36 @@ export class BuyerLedgerPage {
 
   async collectPayment(buyer: any, amount: number) {
     // You can build a small form to collect
-    alert(`Collect ₦${amount} from ${buyer.name} - Implement payment form`);
+    this.alerts.info(`Collect ₦${amount} from ${buyer.name} - Implement payment form`)
+    // alert(`Collect ₦${amount} from ${buyer.name} - Implement payment form`);
+  }
+
+
+   openPayModal(buyer: any) {
+    this.selectedBuyer.set(buyer);
+    this.payAmount.set(buyer.balance);
+    this.showPayModal.set(true);
+  }
+  async confirmPay() {
+    const buyer = this.selectedBuyer();
+    const amount = Number(this.payAmount());
+    if (!buyer || amount <= 0 || amount > buyer.balance) {
+      this.alerts.info('Invalid amount');
+      return;
+    }
+    this.paying.set(true);
+    try {
+      await this.buyerService.payDebt(buyer.id, amount, this.payMethod());
+      this.showPayModal.set(false);
+      this.alerts.info(`Paid ₦${amount} - ${buyer.name} now owes ₦${buyer.balance - amount}`);
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      this.paying.set(false);
+    }
+  }
+  async runMigration() {
+    const fixed = await this.buyerService.migrateFixDebt();
+    this.alerts.info(`Fixed ${fixed} sales`);
   }
 }

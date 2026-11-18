@@ -1,5 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
-
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import { IonContent } from '@ionic/angular/standalone';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,63 +6,83 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { CustomerPaymentService } from './customer-payment.service';
 import { CustomerPaymentFormComponent } from './customer-payment-form/customer-payment-form.component';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { ActivatedRoute, Router} from "@angular/router";
+import { ToastService} from "../../core/services/toast";
+import {Subscription} from "rxjs";
+import { CustomerSettlementService} from "../customer-settlement/customer-settlement.service";
 
 @Component({
   selector: 'app-customer-payment-list',
   standalone: true,
-  imports: [
-    IonContent,
-    FormsModule, DecimalPipe, DatePipe
-  ],
+  imports: [IonContent, FormsModule, DecimalPipe, DatePipe],
   templateUrl: './customer-payment.page.html',
 })
-export class CustomerPaymentPage {
+export class CustomerPaymentPage implements OnInit{
+  private readonly service = inject(CustomerPaymentService);
+  private readonly dialog = inject(MatDialog);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly customerSettlementService = inject(CustomerSettlementService);
+  private readonly toast = inject(ToastService);
 
-  private readonly service =
-    inject(CustomerPaymentService);
+  private querySub?: Subscription;
+  private modalOpen = false;
+  private handledId: string | null = null;
 
-  private readonly dialog =
-    inject(MatDialog);
-
-  readonly payments = toSignal(
-    this.service.getAll(),
-    {
-      initialValue: [],
-    }
-  );
-
+  readonly payments = toSignal(this.service.getAll(), { initialValue: [] as any });
   readonly searchTerm = signal('');
 
-  readonly filteredPayments = computed(() => {
 
-    const search =
-      this.searchTerm()
-        .trim()
-        .toLowerCase();
+  ngOnInit() {
+    this.querySub = this.route.queryParamMap.subscribe(params => {
+      const settlementId = params.get('settlementId');
+      if (!settlementId || settlementId === this.handledId || this.modalOpen) return;
+      this.handledId = settlementId;
+      this.openPaymentForSettlement(settlementId);
+    })
+  }
 
-    if (!search) {
-      return this.payments();
+  ngOnDestroy(): void { this.querySub?.unsubscribe(); }
+
+  private clearParam(): void {
+    this.handledId = null;
+    this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
+  }
+
+  private async openPaymentForSettlement(settlementId: string): Promise<void> {
+    try {
+      const settlement =  await this.customerSettlementService.getById(settlementId);
+      if (!settlement) { this.toast.error('Settlement record not found'); this.clearParam(); return;}
+
+      this.modalOpen = true;
+      const ref = this.dialog.open(CustomerPaymentFormComponent, {
+        width: '650px', maxWidth: '95vw',
+        panelClass: 'rounded-2xl',
+        data: { settlementId: settlement.id, settlement }
+      });
+      ref.afterClosed().subscribe(() => { this.modalOpen = false; this.clearParam(); });
+    } catch (e) {
+      console.error('Error opening payment form:', e);
+      this.toast.error('Error opening payment form');
+      this.clearParam();
     }
+  }
 
-    return this.payments().filter(
-      payment =>
-        payment.customerName
-          .toLowerCase()
-          .includes(search)
+  readonly filteredPayments = computed(() => {
+    const search = this.searchTerm().trim().toLowerCase();
+    if (!search) return this.payments() as any[];
+    return (this.payments() as any[]).filter((p: any) =>
+      p.customerName?.toLowerCase().includes(search) ||
+      p.paymentMethod?.toLowerCase().includes(search) ||
+      p.reference?.toLowerCase().includes(search)
     );
-
   });
 
   openAddPayment(): void {
-
-    this.dialog.open(
-      CustomerPaymentFormComponent,
-      {
-        width: '650px',
-        maxWidth: '95vw',
-      }
-    );
-
+    this.dialog.open(CustomerPaymentFormComponent, {
+      width: '650px',
+      maxWidth: '95vw',
+      panelClass: 'rounded-2xl',
+    });
   }
-
 }

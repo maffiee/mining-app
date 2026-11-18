@@ -1,97 +1,103 @@
-<div class="w- max-w- mx-auto bg-white rounded-2xl flex flex-col max-h- overflow-hidden shadow-xl border border-[#E5E5E7]">
-
-  <div class="flex items-start justify-between border-b border-[#E5E5E7] px-5 py-4 shrink-0 bg-white">
-    <div class="min-w-0">
-      <h2 class="text- font-semibold tracking-tight text-[#1D1D1F] truncate">{{ isEdit ? 'Edit Mineral Sale' : 'New Mineral Sale' }}</h2>
-      <p class="text- text-[#6E6E73]">{{ isEdit ? 'Update sale and sync revenue.' : 'Deliver minerals and record revenue.' }}</p>
+<div class="w-full max-w-md mx-auto bg-white rounded-2xl flex flex-col max-h- overflow-hidden shadow-2xl border border-gray-200">
+  <div class="flex justify-between border-b border-gray-200 px-5 py-4 shrink-0 bg-white">
+    <div>
+      <h2 class="text- font-semibold text-[#1D1D1F]">{{ isEdit ? 'Edit Sale' : 'New Mineral Sale' }}</h2>
+      <p class="text- text-[#6E6E73] mt-0.5">{{ isEdit ? 'Update sale record' : 'Select from inventory stock' }}</p>
     </div>
-    <button type="button" (click)="close()" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#6E6E73]">
-      <i class="bi bi-x-lg text-xs"></i>
+    <button type="button" (click)="close()" class="h-8 w-8 rounded-full border border-gray-200 bg-white flex items-center justify-center hover:bg-gray-50">
+      <i class="bi bi-x-lg text- text-black"></i>
     </button>
   </div>
 
   <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col flex-1 overflow-hidden bg-white">
-    <div class="flex-1 overflow-y-auto space-y-3.5 p-4">
-
-      <div class="rounded-xl border border-[#E5E5E7] bg-[#F5F5F7] px-3.5 py-2.5 flex justify-between items-center">
-        <div>
-          <p class="text- uppercase tracking-wide text-[#6E6E73]">Available Stock</p>
-          <p class="text- font-semibold capitalize">{{ form.get('mineralType')?.value }} • {{ availableStock() }} kg</p>
-        </div>
-        <i class="bi bi-box-seam text-[#B89E65] text-sm"></i>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <div>
-          <label class="mb-1 block text- font-medium">Buyer Name</label>
-          <input type="text" formControlName="buyerName" placeholder="Mr. Li" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- outline-none focus:border-[#B89E65]" />
-        </div>
-        <div>
-          <label class="mb-1 block text- font-medium">Buyer WhatsApp *</label>
-          <input formControlName="buyerPhone" placeholder="080..." class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- outline-none focus:border-[#B89E65]" />
-          @if(form.controls.buyerPhone.touched && form.controls.buyerPhone.invalid) {
-            <p class="text- text-red-600 mt-1">Required - for receipt</p>
-          }
-        </div>
-      </div>
+    <div class="flex-1 overflow-y-auto space-y-4 p-5 bg-white">
 
       <div>
-        <label class="mb-1 block text- font-medium">Delivery Location</label>
-        <input type="text" formControlName="buyerLocation" placeholder="Rayfield Jos" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- outline-none focus:border-[#B89E65]" />
+        <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase tracking-wide">Mineral from Stock *</label>
+        <select formControlName="inventoryDocId" class="w-full h-11 rounded-xl border border-gray-300 bg-white px-3 text- text-black outline-none focus:border-black">
+          <option value="">-- Choose stock item --</option>
+          @for (inv of inventoryList(); track inv.id) {
+            <option [value]="inv.id">{{ inv.mineralName }} ({{ inv.grade }}) — {{ inv.totalQuantity }}kg</option>
+          }
+        </select>
+        @if (selectedInventory()) {
+          <div class="mt-2.5 rounded-xl border border-gray-200 bg-[#F5F5F7] px-3.5 py-2.5 flex justify-between items-center">
+            <div>
+              <p class="text- uppercase tracking-wide text-[#6E6E73]">Selected</p>
+              <p class="text- font-semibold text-[#1D1D1F]">{{ selectedInventory().mineralName }} • {{ selectedInventory().grade }}</p>
+            </div>
+            <div class="text-right">
+              <p class="text- uppercase tracking-wide text-[#6E6E73]">Available</p>
+              <p class="text- font-bold text-[#1D1D1F]">{{ availableStock() }} kg</p>
+              @if (isEdit) {
+                <p class="text- text-[#6E6E73]">Max {{ maxSellable() }}kg</p>
+              }
+            </div>
+          </div>
+        }
       </div>
 
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="mb-1 block text- font-medium">Mineral</label>
-          <select formControlName="mineralType" class="w-full rounded-lg border border-[#E5E5E7] bg-white px-2.5 py-2.5 text- focus:border-[#B89E65]">
-            <option value="monazite">Monazite</option><option value="zircon">Zircon</option><option value="iron">Iron</option>
-          </select>
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">Buyer Name *</label>
+          <input formControlName="buyerName" placeholder="Mr. Li" class="w-full h-11 rounded-xl border border-gray-300 bg-white px-3 text- text-black placeholder:text-gray-400 outline-none focus:border-black">
         </div>
         <div>
-          <label class="mb-1 block text- font-medium">Qty (kg)</label>
-          <input type="number" formControlName="quantity" class="w-full rounded-lg border border-[#E5E5E7] bg-white px-2.5 py-2.5 text- focus:border-[#B89E65]" />
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">WhatsApp *</label>
+          <input formControlName="buyerPhone" placeholder="080..." class="w-full h-11 rounded-xl border border-gray-300 bg-white px-3 text- text-black placeholder:text-gray-400 outline-none focus:border-black">
+        </div>
+      </div>
+
+      <!-- TOP ROW: Location + Qty + Unit Price (as you requested) -->
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">Location *</label>
+          <input formControlName="buyerLocation" placeholder="Rayfield" class="w-full h-11 rounded-xl border border-gray-300 bg-white px-3 text- text-black placeholder:text-gray-400 outline-none focus:border-black">
         </div>
         <div>
-          <label class="mb-1 block text- font-medium">Unit Price</label>
-          <div class="relative"><span class="absolute left-2.5 top-1/2 -translate-y-1/2 text- text-[#6E6E73]">₦</span>
-            <input type="number" formControlName="unitPrice" class="w-full rounded-lg border border-[#E5E5E7] bg-white py-2.5 pl-6 pr-2 text- focus:border-[#B89E65]" />
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">Qty kg *</label>
+          <input type="number" formControlName="quantity" placeholder="kg" class="w-full h-11 rounded-xl border border-gray-300 bg-white px-3 text- text-black outline-none focus:border-black">
+        </div>
+        <div>
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">Unit Price *</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text- text-[#6E6E73]">₦</span>
+            <input type="number" formControlName="unitPrice" placeholder="Price" class="w-full h-11 rounded-xl border border-gray-300 bg-white pl-7 pr-3 text- text-black outline-none focus:border-black">
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5">
+      <!-- BOTTOM ROW: Paid Now + Total + Status on SAME ROW -->
+      <div class="grid grid-cols-3 gap-3 items-end">
         <div>
-          <label class="mb-1 block text- font-medium text-[#6E6E73]">Total Amount</label>
-          <div class="w-full rounded-xl bg-[#F5F5F7] border border-[#E5E5E7] px-3 py-2.5 text- font-semibold">₦{{ totalAmount() | number }}</div>
+          <label class="mb-1.5 block text- font-semibold text-[#1D1D1F] uppercase">Paid Now *</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text- text-[#6E6E73]">₦</span>
+            <input type="number" formControlName="paidAmount" placeholder="Paid" class="w-full h-11 rounded-xl border border-gray-300 bg-white pl-7 pr-3 text- text-black outline-none focus:border-black">
+          </div>
         </div>
         <div>
-          <label class="mb-1 block text- font-medium">Amount Paid Now *</label>
-          <input formControlName="paidAmount" type="number" class="w-full rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5 text- focus:border-[#B89E65]" />
+          <label class="mb-1.5 block text- font-semibold text-[#6E6E73] uppercase">Total</label>
+          <div class="h-11 rounded-xl border border-gray-200 bg-[#F5F5F7] px-2.5 flex items-center text- font-bold text-[#1D1D1F]">₦{{ totalAmount() | number }}</div>
+        </div>
+        <div>
+          <label class="mb-1.5 block text- font-semibold text-[#6E6E73] uppercase">Status</label>
+          @if (debtAmount() > 0) { 
+            <div class="h-11 rounded-xl border border-red-200 bg-red-50 px-2.5 flex items-center text- text-red-700 font-bold">⚠ Owes ₦{{ debtAmount() | number }}</div> 
+          } @else if (totalAmount() > 0) { 
+            <div class="h-11 rounded-xl border border-green-200 bg-green-50 px-2.5 flex items-center text- text-green-700 font-bold">✅ Paid</div> 
+          } @else {
+            <div class="h-11 rounded-xl border border-gray-200 bg-white px-2.5 flex items-center text- text-gray-400">—</div>
+          }
         </div>
       </div>
 
-      @if(debtAmount() > 0) {
-        <div class="rounded-lg bg-red-50 border border-red-200 p-2.5">
-          <p class="text- font-semibold text-red-700">⚠ Owes: ₦{{ debtAmount() | number }}</p>
-          <p class="text- text-red-600 mt-0.5">Shows in Buyer Ledger + WhatsApp alert.</p>
-        </div>
-      } @else if(debtAmount() === 0 && totalAmount() > 0) {
-        <div class="rounded-lg bg-green-50 border border-green-200 p-2.5 text- text-green-700">✅ Fully paid</div>
-      }
-
-      <div class="rounded-xl border bg-[#F5F5F7] p-2.5 flex justify-between items-center">
-        <span class="text- text-[#6E6E73]">Total Revenue</span>
-        <span class="text- font-semibold">₦{{ totalAmount() | number }}</span>
-      </div>
-
-      @if (errorMessage) {
-        <div class="rounded-xl border border-red-100 bg-red-50 p-3 text- text-red-700">{{ errorMessage }}</div>
-      }
+      @if (errorMessage) { <div class="rounded-xl border border-red-200 bg-red-50 p-3 text- text-red-600">{{ errorMessage }}</div> }
     </div>
 
-    <div class="flex gap-2.5 border-t border-[#E5E5E7] p-3 bg-white shrink-0">
-      <button type="button" (click)="close()" class="flex-1 rounded-full border border-[#E5E5E7] bg-white py-2.5 text- font-medium">Cancel</button>
-      <button type="submit" [disabled]="loading" class="flex-1 rounded-full bg-[#1D1D1F] py-2.5 text- font-medium text-white disabled:opacity-50">{{ loading? (isEdit ? 'Updating...' : 'Saving...') : (isEdit ? 'Update Sale' : 'Save Sale') }}</button>
+    <div class="flex gap-2.5 border-t border-gray-200 p-4 bg-white shrink-0">
+      <button type="button" (click)="close()" class="flex-1 h-11 rounded-full border border-gray-300 bg-white text- font-medium text-[#1D1D1F]">Cancel</button>
+      <button type="submit" [disabled]="loading" class="flex-1 h-11 rounded-full bg-[#1D1D1F] text-white text- font-medium disabled:opacity-40">{{ loading ? 'Saving...' : (isEdit ? 'Update Sale' : 'Save Sale') }}</button>
     </div>
   </form>
 </div>

@@ -1,11 +1,11 @@
 import { Injectable, inject, runInInjectionContext, EnvironmentInjector, computed } from '@angular/core';
 import { Auth, authState, signInWithEmailAndPassword, signOut } from '@angular/fire/auth';
-import { Firestore, doc, getDoc } from '@angular/fire/firestore';
+import { Firestore, collection, collectionData, doc, getDoc } from '@angular/fire/firestore';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { switchMap, of, from } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { switchMap, of, from, firstValueFrom } from 'rxjs';
+import { filter, map } from 'rxjs/operators';
 
-export type UserRole = 'owner' | 'manager' | 'staff';
+export type UserRole = 'owner' | 'superAdmin' | 'admin' | 'manager' | 'staff';
 
 @Injectable({
   providedIn: 'root',
@@ -14,6 +14,10 @@ export class AuthService {
   private readonly auth = inject(Auth);
   private readonly firestore = inject(Firestore);
   private readonly injector = inject(EnvironmentInjector);
+
+  // Use this everywhere - this waits for Firebase to restore session
+  user$ = authState(this.auth);
+  currentUser$ = authState(this.auth); // this emits null first, then user
 
   // authState() itself needs injection context
   readonly user = toSignal(
@@ -43,6 +47,14 @@ export class AuthService {
 
   readonly userProfile = toSignal(this.userDoc$, { initialValue: null });
 
+  readonly users = toSignal(
+    runInInjectionContext(this.injector, () => {
+      const ref = collection(this.firestore, 'users');
+      return collectionData(ref, { idField: 'id' }) as any;
+    }),
+    { initialValue: [] as any[] }
+  );
+
   readonly role = computed<UserRole>(() => {
     const p = this.userProfile() as any;
     return p?.role ?? 'staff';
@@ -53,6 +65,16 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<void> {
     await signInWithEmailAndPassword(this.auth, email, password);
+
+    await firstValueFrom(
+      runInInjectionContext(this.injector, () =>
+        authState(this.auth).pipe(
+          filter((user) => !!user),
+          map(() => true),
+          // wait until Firebase emits the authenticated user state
+        )
+      )
+    );
   }
 
   async logout(): Promise<void> {

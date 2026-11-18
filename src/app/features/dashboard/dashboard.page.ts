@@ -23,6 +23,10 @@ export class DashboardPage {
 
   readonly user = this.authService.user;
 
+  canViewAdminDashboard(): boolean {
+    return this.authService.isOwner();
+  }
+
   readonly summary = toSignal(this.profitService.getProfitSummary(), {
     initialValue: { totalRevenue: 0, totalExpenses: 0, netProfit: 0, margin: 0, monthly: [], revenueCount: 0, expenseCount: 0 } as any
   });

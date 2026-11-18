@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MineralListService, Minerals } from '../mineral-list.service';
+import { ToastService } from 'src/app/core/services/toast';
 
 @Component({
   selector: 'app-mineral-form',
@@ -15,6 +16,7 @@ export class MineralFormComponent implements OnInit {
   private service = inject(MineralListService);
   private dialogRef = inject(MatDialogRef<MineralFormComponent>);
   public data = inject(MAT_DIALOG_DATA) as { mineral?: Minerals } | null;
+  private readonly toast = inject(ToastService);
 
   form!: FormGroup;
   isEditMode = false;
@@ -36,12 +38,15 @@ export class MineralFormComponent implements OnInit {
     try {
       if (this.isEditMode) {
         await this.service.updateMineral(this.data!.mineral!.id!, this.form.value);
+        this.toast.success('Mineral updated successfully');
       } else {
         await this.service.createMinerals(this.form.value);
+        this.toast.success('Mineral created successfully');
       }
       this.dialogRef.close({ reload: true });
     } catch (e: any) {
-      this.errorMessage = e.message;
+      this.toast.error('Unable to save mineral');
+      // this.errorMessage = e.message;
     }
     this.loading = false;
   }

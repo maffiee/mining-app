@@ -5,6 +5,8 @@ import { IonContent } from '@ionic/angular/standalone';
 import { MatDialog } from '@angular/material/dialog';
 import { MineralListService, Minerals } from './mineral-list.service';
 import { MineralFormComponent } from './mineral-list-form/mineral-list-form.component';
+import { ToastService } from 'src/app/core/services/toast';
+import { AlertService } from 'src/app/core/services/alert';
 
 @Component({
   selector: 'app-mineral-list',
@@ -16,6 +18,8 @@ import { MineralFormComponent } from './mineral-list-form/mineral-list-form.comp
 export class MineralListPage implements OnInit {
   private service = inject(MineralListService);
   private dialog = inject(MatDialog);
+  private readonly toast = inject(ToastService);
+  private readonly alert = inject(AlertService);
 
   minerals: Minerals[] = [];
   filteredMinerals: Minerals[] = [];
@@ -72,19 +76,29 @@ export class MineralListPage implements OnInit {
     try {
       const newStatus = !(mineral.isActive !== false);
       await this.service.toggleActive(mineral.id!, newStatus);
+      this.toast.success('Mineral status updated successfully');
       await this.getAll();
     } catch (e: any) {
-      alert(e.message);
+      await this.alert.info(e?.message ?? 'Unable to update mineral status.');
     }
   }
 
   async deleteMineral(id: string) {
-    if (!confirm('Delete this mineral?')) return;
-    try {
-      await this.service.deleteMineral(id);
-      await this.getAll();
-    } catch (e: any) {
-      alert(e.message);
-    }
+  const confirmed = await this.alert.confirm(
+    'Are you sure you want to delete this mineral? This cannot be undone.',
+    'Delete mineral?',
+    'Delete',
+    'Cancel',
+    'danger'
+  );
+  if (!confirmed) return;
+
+  try {
+    await this.service.deleteMineral(id);
+    this.toast.danger('Mineral deleted successfully');
+    await this.getAll();
+  } catch (e: any) {
+    await this.alert.info(e?.message ?? 'Unable to delete mineral.', 'Error');
   }
+}
 }

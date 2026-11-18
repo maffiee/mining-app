@@ -1,87 +1,137 @@
 <ion-content>
-  <div class="min-h-full bg-[#F5F5F7] p-4 sm:p-6">
-    <div class="mx-auto max-w-7xl">
+<div class="min-h-full bg-[#F5F5F7] p-4 sm:p-6">
+  <div class="mx-auto max-w-7xl">
 
-      <!-- HEADER -->
-      <div class="mb-6 flex items-center justify-between">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Processing</h1>
-          <p class="mt-1 text- sm:text-sm text-[#6E6E73]">Track minerals recovered during processing.</p>
-        </div>
-        <button type="button" (click)="openAddProcessing()" class="flex h-10 w-10 items-center justify-center rounded-full bg-[#1D1D1F] text-white hover:bg-[#333]">
-          <i class="bi bi-plus-lg text-sm"></i>
-        </button>
+    <!-- HEADER -->
+    <div class="mb-5 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Processing</h1>
+        <p class="mt-1 text-sm text-[#6E6E73]">Process RAW intakeT</p>
       </div>
+      <button type="button" (click)="openMineralProcessingForm()" class="flex h-10 w-10 items-center justify-center rounded-full bg-[#1D1D1F] text-white hover:bg-[#333] shrink-0">
+        <i class="bi bi-plus-lg text-sm"></i>
+      </button>
+    </div>
 
-      <!-- SEARCH -->
-      <div class="mb-4">
-        <div class="relative w-full max-w-md">
-          <i class="bi bi-search absolute left-4 top-1/2 -translate-y-1/2 text-sm text-[#6E6E73]"></i>
-          <input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search customer or material..." class="w-full rounded-xl border border-[#E5E5E7] bg-white py-3 pl-11 pr-4 text- sm:text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10">
-        </div>
+    <!-- SEARCH -->
+    <div class="mb-4">
+      <div class="relative max-w-md">
+        <i class="bi bi-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6E6E73] text-sm"></i>
+        <input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search customer, location, mineral..." class="h-11 w-full rounded-xl border border-[#E5E5E7] bg-white pl-11 pr-4 text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10" />
       </div>
+    </div>
 
-      <!-- DESKTOP TABLE -->
-      <div class="hidden sm:block overflow-hidden rounded-2xl border border-[#E5E5E7] bg-white">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="border-b border-[#E5E5E7] bg-[#F5F5F7]/50">
-              <tr>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Customer</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Input</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Monazite</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Iron</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Zircon</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Status</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[#F0F0F2]">
-              @for (record of filteredRecords(); track record.id) {
-                <tr class="hover:bg-[#F5F5F7]">
-                  <td class="px-6 py-4 font-medium text-[#1D1D1F]">{{ record.customerName }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]"><span class="font-medium text-[#1D1D1F]">{{ record.inputQuantity }}</span> {{ record.inputUnit }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ record.monaziteQuantity }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ record.ironQuantity }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ record.zirconQuantity }}</td>
-                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">{{ record.status }}</span></td>
-                </tr>
-              } @empty {
-                <tr><td colspan="6" class="px-6 py-16 text-center"><div class="flex flex-col items-center"><div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-gear text-lg"></i></div><p class="mt-3 text-sm font-medium">No processing records found</p></div></td></tr>
+    <!-- DESKTOP TABLE -->
+    <div class="hidden sm:block overflow-hidden rounded-2xl border border-[#E5E5E7] bg-white">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-[#E5E5E7] bg-[#F5F5F7]/50">
+            <tr>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Customer</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Location</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Input RAW</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Outputs</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Wastage / Recovery</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Status</th>
+              <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Date</th>
+              @if (isOwner()) {
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73] text-right">Action</th>
               }
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#E5E5E7]">
+            @for (record of filteredRecords(); track record.id) {
+              <tr class="hover:bg-[#F5F5F7] group">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F5F7] group-hover:bg-white text-sm font-semibold text-[#1D1D1F] border border-[#E5E5E7]">{{ record.customerName.charAt(0).toUpperCase() }}</div>
+                    <span class="font-medium text-[#1D1D1F]">{{ record.customerName }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4"><span class="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 border border-blue-100">{{ record.locationName }}</span></td>
+                <td class="px-6 py-4 text-[#1D1D1F]"><span class="font-medium">{{ record.inputQuantity }}</span> <span class="text-[#6E6E73]">{{ record.inputUnit }}</span></td>
+                <td class="px-6 py-4">
+                  <div class="flex flex-wrap gap-1.5 max-w-">
+                    @for (out of record.outputs; track out.mineralId) {
+                      <span class="inline-flex rounded-full bg-green-50 border border-green-200 px-2.5 py-1 text-xs font-medium text-green-800">{{ out.quantity }}kg {{ out.mineralName }} <span class="ml-1 text- uppercase opacity-70">({{ out.grade }})</span></span>
+                    }
+                  </div>
+                  <div class="mt-1.5 text-xs text-[#6E6E73]">Total: {{ record.totalOutputQuantity }}kg</div>
+                </td>
+                <td class="px-6 py-4">
+                  <div class="text-xs"><span class="font-medium text-red-600">{{ record.wastage }}kg</span> <span class="text-[#6E6E73]">waste</span></div>
+                  <div class="mt-1 text-xs font-medium" [class.text-red-600]="record.recoveryRate < 15" [class.text-green-700]="record.recoveryRate >= 15">{{ record.recoveryRate | number:'1.0-1' }}% recovery</div>
+                </td>
+                <td class="px-6 py-4"><span class="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700 border border-orange-100">{{ record.status }}</span></td>
+                <td class="px-6 py-4 text-xs text-[#6E6E73]">{{ record.date | date:'mediumDate' }}</td>
+                @if (isOwner()) {
+                  <td class="px-6 py-4 text-right">
+                    <button type="button" (click)="openEditProcessing(record)" class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white border border-[#E5E5E7] hover:bg-[#1D1D1F] hover:text-white hover:border-[#1D1D1F] transition-colors">
+                      <i class="bi bi-pencil text-xs"></i>
+                    </button>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="isOwner() ? 8 : 7" class="px-6 py-16 text-center">
+                <div class="flex flex-col items-center">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-gear text-xl text-[#6E6E73]"></i></div>
+                  <p class="mt-4 text-sm font-medium text-[#1D1D1F]">No processing records</p>
+                  <p class="mt-1 text-sm text-[#6E6E73]">Process RAW intake first — one intake can produce many minerals.</p>
+                  <button (click)="openMineralProcessingForm()" class="mt-4 h-9 rounded-full bg-[#1D1D1F] px-5 text-sm font-medium text-white">Add Processing</button>
+                </div>
+              </td></tr>
+            }
+          </tbody>
+        </table>
       </div>
+    </div>
 
-      <!-- MOBILE CARDS - MINERALS INLINE, NOT CARD BOXES -->
-      <div class="sm:hidden space-y-2.5">
-        @for (record of filteredRecords(); track record.id) {
-          <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <p class="text- font-semibold text-[#1D1D1F] truncate">{{ record.customerName }}</p>
-                <p class="mt-1 text- text-[#6E6E73]">{{ record.inputQuantity }} {{ record.inputUnit }} input</p>
-                
-                <!-- MINERALS INLINE - ONE ROW TEXT ONLY -->
-                <div class="mt-2 flex items-center gap-3 text-">
-                  <span class="text-[#6E6E73]">Monazite: <span class="font-medium text-[#1D1D1F]">{{ record.monaziteQuantity }}</span></span>
-                  <span class="h-3 w-px bg-[#E5E5E7]"></span>
-                  <span class="text-[#6E6E73]">Iron: <span class="font-medium text-[#1D1D1F]">{{ record.ironQuantity }}</span></span>
-                  <span class="h-3 w-px bg-[#E5E5E7]"></span>
-                  <span class="text-[#6E6E73]">Zircon: <span class="font-medium text-[#1D1D1F]">{{ record.zirconQuantity }}</span></span>
+    <!-- MOBILE CARDS -->
+    <div class="sm:hidden space-y-2.5">
+      @for (record of filteredRecords(); track record.id) {
+        <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1D1D1F] text-white text-sm font-semibold">{{ record.customerName.charAt(0).toUpperCase() }}</div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-[#1D1D1F] truncate">{{ record.customerName }}</p>
+                <div class="mt-1 flex items-center gap-2 flex-wrap">
+                  <span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text- font-medium text-blue-700 border border-blue-100">{{ record.locationName }}</span>
+                  <span class="text- text-[#6E6E73]">{{ record.inputQuantity }}kg RAW → {{ record.totalOutputQuantity }}kg</span>
                 </div>
               </div>
-              <span class="inline-flex rounded-full bg-orange-50 px-2.5 py-1 text- font-medium text-orange-700 shrink-0">{{ record.status }}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="inline-flex rounded-full bg-orange-50 px-2.5 py-1 text- font-medium text-orange-700">{{ record.status }}</span>
+              @if (isOwner()) {
+                <button type="button" (click)="openEditProcessing(record)" class="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F7] border border-[#E5E5E7] text-[#1D1D1F]">
+                  <i class="bi bi-pencil text-xs"></i>
+                </button>
+              }
             </div>
           </div>
-        } @empty {
-          <div class="rounded-2xl border bg-white py-12 text-center">
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-gear text-lg text-[#6E6E73]"></i></div>
-            <p class="mt-3 text- font-medium">No processing records found</p>
+          <div class="mt-3 flex flex-wrap gap-1">
+            @for (out of record.outputs; track out.mineralId) {
+              <span class="inline-flex rounded-full bg-[#F5F5F7] border border-[#E5E5E7] px-2.5 py-1 text-xs font-medium text-[#1D1D1F]">{{ out.quantity }}kg {{ out.mineralName }} ({{ out.grade }})</span>
+            }
           </div>
-        }
-      </div>
-
+          <div class="mt-3 flex items-center justify-between text- text-[#6E6E73] border-t border-[#E5E5E7] pt-2.5">
+            <span>Wastage: <span class="font-medium text-red-600">{{ record.wastage }}kg</span></span>
+            <span class="font-medium" [class.text-red-600]="record.recoveryRate < 15" [class.text-green-700]="record.recoveryRate >= 15">Recovery: {{ record.recoveryRate | number:'1.0-0' }}%</span>
+            <span class="flex items-center gap-1"><i class="bi bi-calendar3"></i> {{ record.date | date:'shortDate' }}</span>
+          </div>
+        </div>
+      } @empty {
+        <div class="rounded-2xl border border-[#E5E5E7] bg-white px-6 py-12 text-center">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-gear text-xl text-[#6E6E73]"></i></div>
+          <p class="mt-4 text-sm font-medium text-[#1D1D1F]">No processing records</p>
+          <p class="mt-1 text-sm text-[#6E6E73]">Process RAW intake first.</p>
+          <button (click)="openMineralProcessingForm()" class="mt-4 h-9 rounded-full bg-[#1D1D1F] px-5 text-sm font-medium text-white">Add Processing</button>
+        </div>
+      }
     </div>
+
   </div>
+</div>
 </ion-content>

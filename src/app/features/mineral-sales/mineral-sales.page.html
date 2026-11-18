@@ -2,91 +2,104 @@
   <div class="min-h-full bg-[#F5F5F7] p-4 sm:p-6">
     <div class="mx-auto max-w-7xl">
 
-      <!-- HEADER -->
-      <div class="mb-6 flex items-center justify-between">
+      <div class="mb-5 flex items-center justify-between">
         <div>
-          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Sales</h1>
-          <p class="mt-1 text- sm:text-sm text-[#6E6E73]">Sales delivered. Full amount to Company Revenue.</p>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Sales — Dynamic</h1>
+          <p class="mt-1 text-sm text-[#6E6E73]">Sales from inventory — any mineral. Revenue auto.</p>
         </div>
-        <button type="button" (click)="openAddSale()" class="flex h-10 w-10 items-center justify-center rounded-full bg-[#1D1D1F] text-white hover:bg-[#333]">
+        <button type="button" (click)="openAddSale()" class="flex h-10 w-10 items-center justify-center rounded-full bg-[#1D1D1F] text-white hover:bg-[#333] shrink-0">
           <i class="bi bi-plus-lg text-sm"></i>
         </button>
       </div>
 
-      <!-- SEARCH -->
-      <div class="mb-4">
-        <div class="relative max-w-md">
-          <i class="bi bi-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6E6E73] text-sm"></i>
-          <input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search buyer..." class="h-11 w-full rounded-xl border border-[#E5E5E7] bg-white pl-11 pr-4 text- sm:text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10" />
+      <!-- STATS COMPACT -->
+      <div class="mb-5 grid grid-cols-3 gap-2">
+        <div class="rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5">
+          <p class="text- uppercase tracking-wide text-[#6E6E73]">Revenue</p>
+          <p class="text- font-bold mt-0.5 text-[#1D1D1F] truncate">₦{{ totals().revenue | number }}</p>
+        </div>
+        <div class="rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5">
+          <p class="text- uppercase tracking-wide text-[#6E6E73]">Qty Sold</p>
+          <p class="text- font-bold mt-0.5 text-[#1D1D1F] truncate">{{ totals().qty | number }} kg</p>
+        </div>
+        <div class="rounded-xl border border-[#E5E5E7] bg-white px-3 py-2.5">
+          <p class="text- uppercase tracking-wide text-[#6E6E73]">Debt</p>
+          <p class="text- font-bold mt-0.5 text-red-600 truncate">₦{{ totals().debt | number }}</p>
         </div>
       </div>
 
-      <!-- DESKTOP TABLE -->
+      <div class="mb-4">
+        <div class="relative max-w-md">
+          <i class="bi bi-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6E6E73] text-sm"></i>
+          <input [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search buyer, mineral, location..." class="h-11 w-full rounded-xl border border-[#E5E5E7] bg-white pl-11 pr-4 text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10">
+        </div>
+      </div>
+
       <div class="hidden lg:block overflow-hidden rounded-2xl border border-[#E5E5E7] bg-white">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="border-b border-[#E5E5E7] bg-[#F5F5F7]/50">
               <tr>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Buyer</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Location</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Mineral</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Qty</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Unit Price</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Total Revenue</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Date</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Buyer</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Location</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Mineral</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Grade</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Qty</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Unit</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Total</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Debt</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Date</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#E5E5E7]">
               @for (sale of filteredSales(); track sale.id) {
-                <tr class="hover:bg-[#F5F5F7]">
-                  <td class="px-6 py-4 font-medium text-[#1D1D1F]">{{ sale.buyerName }}</td>
+<!--                <button-->
+<!--                  *ngIf="sale.debt > 0"-->
+<!--                  (click)="payDebt(sale)"-->
+<!--                  class="bg-green-600 text-white px-3 py-1 rounded text-sm">-->
+<!--                  Collect ₦{{ sale.debt | number }}-->
+<!--                </button>-->
+<!--                <span *ngIf="sale.debt <= 0" class="text-green-600 text-sm font-bold">✓ Paid</span>-->
+                <tr class="hover:bg-[#F5F5F7] cursor-pointer" (click)="editSale(sale)">
+                  <td class="px-6 py-4">
+                    <div class="flex items-center gap-3">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F5F7] text-sm font-semibold text-[#1D1D1F]">{{ sale.buyerName.charAt(0).toUpperCase() }}</div>
+                      <div><p class="font-medium text-[#1D1D1F]">{{ sale.buyerName }}</p><p class="text-xs text-[#6E6E73]">{{ sale.buyerPhone || '' }}</p></div>
+                    </div>
+                  </td>
                   <td class="px-6 py-4 text-[#6E6E73]">{{ sale.buyerLocation }}</td>
-                  <td class="px-6 py-4 capitalize"><span class="inline-flex rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-medium">{{ sale.mineralType }}</span></td>
-                  <td class="px-6 py-4 font-semibold">{{ sale.quantity | number }} kg</td>
+                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-[#F5F5F7] border border-[#E5E5E7] px-2.5 py-1 text-xs font-medium text-[#1D1D1F]">{{ sale.mineralName || sale.mineralType }}</span></td>
+                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-white border border-[#E5E5E7] px-2.5 py-1 text- font-medium uppercase">{{ sale.grade }}</span></td>
+                  <td class="px-6 py-4 font-semibold text-[#1D1D1F]">{{ sale.quantity | number }} kg</td>
                   <td class="px-6 py-4 text-[#6E6E73]">₦{{ sale.unitPrice | number }}</td>
-                  <td class="px-6 py-4 font-semibold">₦{{ sale.totalAmount | number }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ sale.saleDate | date:'mediumDate' }}</td>
+                  <td class="px-6 py-4 font-bold text-[#1D1D1F]">₦{{ sale.totalAmount | number }}</td>
+                  <td class="px-6 py-4">@if (sale.debt > 0) { <span class="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600">₦{{ sale.debt | number }}</span> } @else { <span class="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">Paid</span> }</td>
+                  <td class="px-6 py-4 text-xs text-[#6E6E73]">{{ sale.saleDate | date:'mediumDate' }}</td>
                 </tr>
+              } @empty {
+                <tr><td colspan="9" class="px-6 py-16 text-center"><div class="flex flex-col items-center"><div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-bag text-xl text-[#6E6E73]"></i></div><p class="mt-4 text-sm font-medium">No sales yet</p></div></td></tr>
               }
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- MOBILE CARDS -->
       <div class="lg:hidden space-y-2.5">
         @for (sale of filteredSales(); track sale.id) {
-          <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <p class="text- font-semibold text-[#1D1D1F] truncate">{{ sale.buyerName }}</p>
-                  <span class="inline-flex rounded-full bg-[#F5F5F7] px-2 py-0.5 text- font-medium capitalize">{{ sale.mineralType }}</span>
-                </div>
-                <p class="mt-1 text- text-[#6E6E73]">{{ sale.buyerLocation }} • {{ sale.saleDate | date:'mediumDate' }}</p>
-                
-                <div class="mt-3 space-y-1.5">
-                  <div class="flex justify-between text-">
-                    <span class="text-[#6E6E73]">Qty</span>
-                    <span class="font-medium text-[#1D1D1F]">{{ sale.quantity | number }} kg</span>
-                  </div>
-                  <div class="flex justify-between text-">
-                    <span class="text-[#6E6E73]">Unit Price</span>
-                    <span class="font-medium text-[#1D1D1F]">₦{{ sale.unitPrice | number }}</span>
-                  </div>
-                  <div class="flex justify-between border-t border-[#E5E5E7] pt-2 mt-2">
-                    <span class="text- font-semibold uppercase tracking-wide text-[#1D1D1F]">Total Revenue</span>
-                    <span class="text- font-bold text-[#1D1D1F]">₦{{ sale.totalAmount | number }}</span>
-                  </div>
-                </div>
-              </div>
+          <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4 active:bg-[#F5F5F7]" (click)="editSale(sale)">
+            <div class="flex items-center gap-2">
+              <div class="flex h-9 w-9 items-center justify-center rounded-full bg-[#1D1D1F] text-white text-sm font-semibold shrink-0">{{ sale.buyerName.charAt(0).toUpperCase() }}</div>
+              <div class="min-w-0"><p class="text-sm font-semibold text-[#1D1D1F] truncate">{{ sale.buyerName }}</p><p class="text-xs text-[#6E6E73] truncate">{{ sale.buyerLocation }} • {{ sale.saleDate | date:'mediumDate' }}</p></div>
+              <span class="ml-auto inline-flex rounded-full bg-[#F5F5F7] border border-[#E5E5E7] px-2 py-0.5 text- font-medium shrink-0">{{ sale.mineralName || sale.mineralType }} • {{ sale.grade }}</span>
+            </div>
+            <div class="mt-3 space-y-1.5 text-xs">
+              <div class="flex justify-between"><span class="text-[#6E6E73]">Qty</span><span class="font-medium">{{ sale.quantity | number }} kg @ ₦{{ sale.unitPrice | number }}</span></div>
+              <div class="flex justify-between border-t border-[#E5E5E7] pt-2 mt-2"><span class="font-semibold uppercase tracking-wide text- text-[#6E6E73]">Total</span><span class="font-bold">₦{{ sale.totalAmount | number }}</span></div>
+              @if (sale.debt > 0) { <div class="flex justify-between text-red-600"><span>Debt</span><span class="font-bold">₦{{ sale.debt | number }}</span></div> } @else { <div class="flex justify-between text-green-700"><span>Status</span><span class="font-medium">Paid</span></div> }
             </div>
           </div>
         } @empty {
-          <div class="rounded-2xl border bg-white py-12 text-center">
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-cart-check text-xl text-[#6E6E73]"></i></div>
-            <p class="mt-3 text- font-medium">No sales found</p>
-          </div>
+          <div class="rounded-2xl border border-[#E5E5E7] bg-white px-6 py-12 text-center"><p class="text-sm">No sales</p></div>
         }
       </div>
 

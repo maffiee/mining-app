@@ -3,7 +3,7 @@ import { FormBuilder, Validators, ReactiveFormsModule  } from '@angular/forms';
 import { CustomerService } from '../customer.service';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-
+import { ToastService } from 'src/app/core/services/toast';
 
 @Component({
   selector: 'app-customer-form',
@@ -16,6 +16,7 @@ export class CustomerFormComponent  implements OnInit {
   private readonly customerService = inject(CustomerService);
   private readonly fb = inject(FormBuilder);
   private readonly dialogRef = inject(MatDialogRef<CustomerFormComponent>);
+  private readonly toast = inject(ToastService);  
 
   public data = inject<any | null>(MAT_DIALOG_DATA);
 
@@ -71,11 +72,13 @@ export class CustomerFormComponent  implements OnInit {
       //Edit
       if (this.data) {
         await this.customerService.updateCustomer(this.data.id, customer);
+        this.toast.success('Customer updated successfully');
         this.customerForm.reset();
         this.dialogRef.close();
         return;
       }
       const id = await this.customerService.createCustomer(customer);
+      this.toast.success('Customer created successfully');
       this.customerForm.reset();
       this.dialogRef.close();
     } catch (error) {

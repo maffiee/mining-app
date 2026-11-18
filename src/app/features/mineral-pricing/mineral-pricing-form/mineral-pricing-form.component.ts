@@ -5,6 +5,8 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MineralListService, Minerals } from '../../mineral-list/mineral-list.service';
 import { LocationService, LocationModel } from '../../location/location.service';
 import { MineralPricingService, MineralPricing } from '../mineral-pricing.service';
+import { ToastService } from 'src/app/core/services/toast';
+import { AlertService } from 'src/app/core/services/alert';
 
 @Component({
   selector: 'app-mineral-pricing-form',
@@ -19,6 +21,8 @@ export class MineralPricingFormComponent implements OnInit {
   private locationService = inject(LocationService);
   private dialogRef = inject(MatDialogRef<MineralPricingFormComponent>);
   public data = inject(MAT_DIALOG_DATA) as { pricing?: MineralPricing } | null;
+  private toast = inject(ToastService);
+  private alert = inject(AlertService);
 
   form: FormGroup;
   minerals: Minerals[] = [];
@@ -26,6 +30,7 @@ export class MineralPricingFormComponent implements OnInit {
   loading = false;
   isEdit = false;
   loadingData = true;
+  errorMessage: string | null = null;
 
   constructor() {
     // MUST be here, not in ngOnInit
@@ -61,9 +66,11 @@ export class MineralPricingFormComponent implements OnInit {
   }
 
   async save(){
+    this.errorMessage = null;
     console.log('SAVE CLICKED', this.form.value, 'valid:', this.form.valid);
     if(this.form.invalid){ 
       this.form.markAllAsTouched(); 
+      this.errorMessage = 'Please fill all fields';
       alert('Please fill all fields');
       return; 
     }
@@ -74,6 +81,7 @@ export class MineralPricingFormComponent implements OnInit {
       const location = this.locations.find(l => l.id===val.locationId);
       
       if(!mineral || !location){
+        this.errorMessage = 'Mineral or Location not found';
         alert('Mineral or Location not found');
         this.loading = false;
         return;
@@ -91,13 +99,16 @@ export class MineralPricingFormComponent implements OnInit {
 
       if(this.isEdit){
         await this.pricingService.update(this.data!.pricing!.id!, payload);
+        this.toast.success('Mineral pricing updated');
       } else {
         await this.pricingService.create(payload);
+        this.toast.success('Mineral pricing created')
       }
       this.dialogRef.close({ reload: true });
     } catch(e:any){ 
       console.error(e);
-      alert(e.message); 
+      this.errorMessage = e?.message ?? 'Unable to save mineral pricing.';
+      await this.alert.info(this.errorMessage ?? 'Unable to save mineral pricing.'); 
     }
     this.loading = false;
   }

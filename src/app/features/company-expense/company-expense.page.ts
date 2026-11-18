@@ -6,6 +6,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { CompanyExpenseService } from './company-expense.service';
 import { MatDialog } from '@angular/material/dialog';
 import { CompanyExpenseFormComponent } from './company-expense-form/company-expense-form.component';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-company-expense-list',
@@ -16,6 +17,7 @@ import { CompanyExpenseFormComponent } from './company-expense-form/company-expe
 export class CompanyExpensePage {
   readonly service = inject(CompanyExpenseService);
   readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
 
   readonly expenses = toSignal(this.service.getAll(), { initialValue: [] });
   readonly total = toSignal(this.service.getTotal(), { initialValue: 0 });
@@ -32,6 +34,10 @@ export class CompanyExpensePage {
     alert('Expenses recalculated: Transport + Customer Payments');
   }
 
+  canCreateExpense(): boolean {
+    return this.auth.isOwner();
+  }
+
   openAddExpense() {
     const ref = this.dialog.open(CompanyExpenseFormComponent, { width: '480px' });
     ref.afterClosed().subscribe(done => {
@@ -41,7 +47,7 @@ export class CompanyExpensePage {
 
   // NEW: Edit
   openEditExpense(expense: any) {
-    const ref = this.dialog.open(CompanyExpenseFormComponent, { 
+    const ref = this.dialog.open(CompanyExpenseFormComponent, {
       width: '480px',
       data: expense // pass existing data to form
     });

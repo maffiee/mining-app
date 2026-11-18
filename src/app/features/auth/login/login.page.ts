@@ -27,24 +27,26 @@ export class LoginPage  {
   });
 
   async login(): Promise<void> {
-    if (this.loginForm.invalid) {
-      this.loginForm.markAllAsTouched();
+    if (this.loading || this.loginForm.invalid) {
+      if (this.loginForm.invalid) {
+        this.loginForm.markAllAsTouched();
+      }
       return;
     }
-     this.loading = true;
-     this.errorMessage = '';
 
-     const { email, password } = this.loginForm.getRawValue();
+    this.loading = true;
+    this.errorMessage = '';
 
-     try{
+    const { email, password } = this.loginForm.getRawValue();
+
+    try {
       await this.authService.login(email, password);
-      console.log('Login successful');
-     } catch (error) {
+      await this.router.navigateByUrl('/app/dashboard');
+    } catch (error) {
       this.errorMessage = 'Login failed. Please check your credentials and try again.';
-     } finally {
+    } finally {
       this.loading = false;
-     }
-     await this.router.navigateByUrl('/app/dashboard');
+    }
   }
   
 

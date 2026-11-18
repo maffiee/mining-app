@@ -1,3 +1,4 @@
+
 <ion-split-pane
   contentId="main-content"
   when="md"
@@ -7,19 +8,24 @@
     menuId="main-navigation"
     contentId="main-content"
     type="overlay"
-    
     style="--background: #0f172a;"
   >
     <app-sidebar class="block h-full w-full"></app-sidebar>
   </ion-menu>
 
-  <div id="main-content" class="flex min-w-0 flex-1 flex-col">
+  <div
+    id="main-content"
+    class="flex min-w-0 flex-1 flex-col
+           h-full overflow-hidden"
+  >
 
     <app-topbar></app-topbar>
 
-    <main class="relative min-h-0 flex-1 overflow-hidden">
+    <main
+      class="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden
+             pb-[env(safe-area-inset-bottom)]"
+    >
       <router-outlet></router-outlet>
-      <!-- <ion-router-outlet></ion-router-outlet> -->
     </main>
 
   </div>

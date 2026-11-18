@@ -3,38 +3,24 @@
     <div class="mx-auto max-w-7xl">
 
       <!-- HEADER -->
-      <div class="mb-6 flex items-center justify-between">
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Inventory</h1>
-          <p class="mt-1 text- sm:text-sm text-[#6E6E73]">Current recovered minerals available for sale.</p>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">Mineral Inventory — Dynamic</h1>
+          <p class="mt-1 text-sm text-[#6E6E73]">Auto IN from processing, auto OUT from sales. Any mineral + grade.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="rounded-xl border border-[#E5E5E7] bg-white px-4 py-2 text-center min-w-"><p class="text- uppercase tracking-wide text-[#6E6E73]">Total Stock</p><p class="font-bold text-sm text-[#1D1D1F] mt-0.5">{{ totals().total | number }} kg</p></div>
+          <div class="rounded-xl border border-[#E5E5E7] bg-white px-4 py-2 text-center min-w-"><p class="text- uppercase tracking-wide text-[#6E6E73]">Items</p><p class="font-bold text-sm text-[#1D1D1F] mt-0.5">{{ totals().count }}</p></div>
         </div>
       </div>
 
-      <!-- SUMMARY CARDS - 3 COL ON DESKTOP, SCROLL ON MOBILE -->
-      <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
-        <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4 sm:p-5">
-          <p class="text- sm:text-sm text-[#6E6E73]">Monazite</p>
-          <p class="mt-1 sm:mt-2 text- sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">{{ totals().monazite | number }} <span class="text- sm:text-sm font-normal">kg</span></p>
-        </div>
-        <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4 sm:p-5">
-          <p class="text- sm:text-sm text-[#6E6E73]">Zircon</p>
-          <p class="mt-1 sm:mt-2 text- sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">{{ totals().zircon | number }} <span class="text- sm:text-sm font-normal">kg</span></p>
-        </div>
-        <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4 sm:p-5">
-          <p class="text- sm:text-sm text-[#6E6E73]">Iron</p>
-          <p class="mt-1 sm:mt-2 text- sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">{{ totals().iron | number }} <span class="text- sm:text-sm font-normal">kg</span></p>
-        </div>
-      </div>
-
-      <!-- SEARCH + ACTION - STACKS ON MOBILE -->
-      <div class="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <!-- SEARCH + ACTION -->
+      <div class="mb-4 flex flex-col sm:flex-row gap-3 justify-between">
         <div class="relative flex-1 sm:max-w-md">
           <i class="bi bi-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6E6E73] text-sm"></i>
-          <input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search mineral..." class="h-11 w-full rounded-xl border border-[#E5E5E7] bg-white pl-11 pr-4 text- sm:text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10">
+          <input [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search mineral, grade..." class="h-11 w-full rounded-xl border border-[#E5E5E7] bg-white pl-11 pr-4 text-sm outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10">
         </div>
-        <button type="button" (click)="fixInventory()" class="flex h-11 sm:h-10 items-center justify-center gap-2 rounded-full bg-[#1D1D1F] px-5 text- sm:text-sm font-medium text-white hover:bg-[#333]">
-          <i class="bi bi-arrow-repeat text-sm"></i> Recalculate
-        </button>
+        <button (click)="fixInventory()" class="h-11 px-5 rounded-full bg-[#1D1D1F] text-white text-sm font-medium hover:bg-black shrink-0"><i class="bi bi-arrow-repeat mr-1.5"></i> Recalculate All</button>
       </div>
 
       <!-- DESKTOP TABLE -->
@@ -43,22 +29,37 @@
           <table class="w-full text-left text-sm">
             <thead class="border-b border-[#E5E5E7] bg-[#F5F5F7]/50">
               <tr>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Mineral</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Quantity</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Unit</th>
-                <th class="px-6 py-3.5 text- font-semibold uppercase tracking-wide text-[#6E6E73]">Last Updated</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Mineral</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Grade</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">In Stock</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Total In</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Total Out</th>
+                <th class="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#6E6E73]">Last Updated</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#E5E5E7]">
               @for (item of filteredInventory(); track item.id) {
                 <tr class="hover:bg-[#F5F5F7]">
-                  <td class="px-6 py-4 font-medium capitalize text-[#1D1D1F]">{{ item.mineralType }}</td>
-                  <td class="px-6 py-4 font-semibold text-[#1D1D1F]">{{ item.totalQuantity | number }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ item.unit }}</td>
-                  <td class="px-6 py-4 text-[#6E6E73]">{{ item.updatedAt?.toDate() | date:'medium' }}</td>
+                  <td class="px-6 py-4">
+                    <div class="flex items-center gap-3">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F5F7] text-sm font-semibold text-[#1D1D1F]">{{ item.mineralName.charAt(0).toUpperCase() }}</div>
+                      <span class="font-medium text-[#1D1D1F]">{{ item.mineralName }}</span>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-[#F5F5F7] border border-[#E5E5E7] px-2.5 py-1 text- font-medium uppercase tracking-wide text-[#1D1D1F]">{{ item.grade }}</span></td>
+                  <td class="px-6 py-4 font-bold text-[#1D1D1F]">{{ item.totalQuantity | number }} kg</td>
+                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">+{{ item.totalIn | number }} kg</span></td>
+                  <td class="px-6 py-4"><span class="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600">{{ item.totalOut | number }} kg</span></td>
+                  <td class="px-6 py-4 text-xs text-[#6E6E73]">{{ item.updatedAt?.toDate() | date:'medium' }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="4" class="px-6 py-16 text-center"><div class="flex flex-col items-center"><div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-box-seam text-xl"></i></div><p class="mt-4 text-sm font-medium">No inventory found</p></div></td></tr>
+                <tr><td colspan="6" class="px-6 py-16 text-center">
+                  <div class="flex flex-col items-center">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-box-seam text-xl text-[#6E6E73]"></i></div>
+                    <p class="mt-4 text-sm font-medium text-[#1D1D1F]">No inventory yet</p>
+                    <p class="mt-1 text-sm text-[#6E6E73]">Complete a processing record to generate stock.</p>
+                  </div>
+                </td></tr>
               }
             </tbody>
           </table>
@@ -68,27 +69,39 @@
       <!-- MOBILE CARDS -->
       <div class="sm:hidden space-y-2.5">
         @for (item of filteredInventory(); track item.id) {
-          <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <p class="text- font-semibold capitalize text-[#1D1D1F]">{{ item.mineralType }}</p>
-                <p class="mt-1 text- text-[#6E6E73]">{{ item.updatedAt?.toDate() | date:'mediumDate' }}</p>
+          <div class="rounded-2xl border border-[#E5E5E7] bg-white p-4 active:bg-[#F5F5F7]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1D1D1F] text-white text-sm font-semibold">{{ item.mineralName.charAt(0).toUpperCase() }}</div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-[#1D1D1F] truncate">{{ item.mineralName }}</p>
+                  <div class="mt-1 flex items-center gap-2">
+                    <span class="inline-flex rounded-full bg-[#F5F5F7] px-2 py-0.5 text- font-medium uppercase text-[#6E6E73]">{{ item.grade }}</span>
+                    <span class="text-xs text-[#6E6E73]">{{ item.updatedAt?.toDate() | date:'mediumDate' }}</span>
+                  </div>
+                </div>
               </div>
-              <div class="text-right">
-                <p class="text- font-bold text-[#1D1D1F]">{{ item.totalQuantity | number }}</p>
-                <p class="text- text-[#6E6E73]">{{ item.unit }}</p>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-bold text-[#1D1D1F]">{{ item.totalQuantity | number }} kg</p>
+                <div class="mt-1 flex flex-col gap-1">
+                  <span class="text- text-green-700 font-medium">In {{ item.totalIn | number }}</span>
+                  <span class="text- text-red-600 font-medium">Out {{ item.totalOut | number }}</span>
+                </div>
               </div>
             </div>
           </div>
         } @empty {
-          <div class="rounded-2xl border bg-white py-12 text-center">
+          <div class="rounded-2xl border border-[#E5E5E7] bg-white px-6 py-12 text-center">
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F5F7]"><i class="bi bi-box-seam text-xl text-[#6E6E73]"></i></div>
-            <p class="mt-3 text- font-medium">No inventory found</p>
-            <p class="mt-1 text- text-[#6E6E73]">Complete processing to add inventory.</p>
+            <p class="mt-4 text-sm font-medium text-[#1D1D1F]">No inventory</p>
+            <p class="mt-1 text-sm text-[#6E6E73]">Complete processing to generate stock.</p>
           </div>
         }
       </div>
 
+<!--      <div class="mt-4 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800 flex items-center gap-2">-->
+<!--        <i class="bi bi-shield-lock text-sm"></i> <span>Protected: Stock changes only via transaction logs. Every IN/OUT in <code class="rounded bg-white px-1 py-0.5 border">inventoryTransactions</code> + <code class="rounded bg-white px-1 py-0.5 border">auditLogs</code>.</span>-->
+<!--      </div>-->
     </div>
   </div>
 </ion-content>

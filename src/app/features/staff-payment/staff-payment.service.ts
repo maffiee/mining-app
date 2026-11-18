@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, collection, collectionData, addDoc, serverTimestamp, getDocs, query, where } from '@angular/fire/firestore';
+import { Firestore, collection, collectionData, addDoc, serverTimestamp, getDocs, query, where, doc, runTransaction, setDoc } from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -12,44 +12,39 @@ export class StaffPaymentService {
     return collectionData(this.col, { idField: 'id' }) as any;
   }
 
-  // async create(payment: any): Promise<void> {
-  //   const ref = await addDoc(this.col, {...payment, createdAt: serverTimestamp() });
-
-  //   // AUTO expense -> labor
-  //   await addDoc(this.expenseCol, {
-  //     category: 'labor',
-  //     amount: payment.amount,
-  //     description: `${payment.paymentType} - ${payment.staffName} (${payment.role}) - ${payment.paymentMonth || ''}`,
-  //     expenseDate: payment.paymentDate,
-  //     relatedStaffPaymentId: ref.id,
-  //     staffId: payment.staffId,
-  //     createdAt: serverTimestamp(),
-  //   });
-  // }
-
-
-async isPaid(staffId: string, month: string): Promise<boolean> {
-  const q = query(this.col, where('staffId','==', staffId), where('paymentMonth','==', month));
-  const snap = await getDocs(q);
-  return!snap.empty;
-}
-
-async create(payment: any): Promise<void> {
-  // PREVENT DOUBLE PAY
-  if (await this.isPaid(payment.staffId, payment.paymentMonth)) {
-    throw new Error(`${payment.staffName} already paid for ${payment.paymentMonth}`);
+  async isPaid(staffId: string, month: string): Promise<boolean> {
+    const q = query(this.col, where('staffId','==', staffId), where('paymentMonth','==', month));
+    const snap = await getDocs(q);
+    return !snap.empty;
   }
 
-  const ref = await addDoc(this.col, {...payment, createdAt: serverTimestamp() });
-  await addDoc(this.expenseCol, {
-    category: 'labor',
-    amount: payment.amount,
-    description: `${payment.paymentType} - ${payment.staffName} (${payment.role}) - ${payment.paymentMonth}`,
-    expenseDate: payment.paymentDate,
-    relatedStaffPaymentId: ref.id,
-    staffId: payment.staffId,
-    createdAt: serverTimestamp(),
-  });
-}
+  async create(payment: any): Promise<void> {
+    // DETERMINISTIC ID prevents double-pay even with bad network
+    const paymentId = `${payment.staffId}_${payment.paymentMonth}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const paymentRef = doc(this.col, paymentId);
+    const expenseRef = doc(this.expenseCol); // auto ID
 
+    await runTransaction(this.firestore, async (tx) => {
+      const existing = await tx.get(paymentRef);
+      if (existing.exists()) {
+        throw new Error(`${payment.staffName} already paid for ${payment.paymentMonth}`);
+      }
+
+      tx.set(paymentRef, {
+        ...payment,
+        id: paymentId,
+        createdAt: serverTimestamp()
+      });
+
+      tx.set(expenseRef, {
+        category: 'labor',
+        amount: payment.amount,
+        description: `${payment.paymentType} - ${payment.staffName} (${payment.role}) - ${payment.paymentMonth}`,
+        expenseDate: payment.paymentDate,
+        relatedStaffPaymentId: paymentId,
+        staffId: payment.staffId,
+        createdAt: serverTimestamp(),
+      });
+    });
+  }
 }

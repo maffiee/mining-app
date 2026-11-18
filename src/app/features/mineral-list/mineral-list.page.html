@@ -50,10 +50,10 @@
                   <td class="px-6 py-4 text-right">
                     <div class="flex justify-end gap-2">
                       <button type="button" (click)="toggleActive(mineral)" class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1.5 text-xs font-medium hover:bg-[#E5E5E7]">
-                        <i class="bi" [class]="mineral.isActive!==false ? 'bi-toggle2-on' : 'bi-toggle2-off'"></i> Toggle
+                        <i class="bi" [class]="mineral.isActive!==false ? 'bi-toggle2-on' : 'bi-toggle2-off'"></i>
                       </button>
                       <button type="button" (click)="editMineralForm(mineral)" class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1.5 text-xs font-medium hover:bg-[#E5E5E7]">
-                        <i class="bi bi-pencil"></i> Edit
+                        <i class="bi bi-pencil"></i>
                       </button>
                       <button type="button" (click)="deleteMineral(mineral.id!)" class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100">
                         <i class="bi bi-trash"></i>
