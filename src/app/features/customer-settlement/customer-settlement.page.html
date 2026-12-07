@@ -1,18 +1,18 @@
 <ion-content>
-<div class="min-h-full bg-[#F5F5F7] p-4 sm:p-6">
-  <div class="mx-auto max-w-7xl">
-    <div class="mb-6 flex items-center justify-between">
-      <div><h1 class="text-xl sm:text-2xl font-semibold">Customer Settlement</h1><p class="mt-1 text-sm text-[#6E6E73]">Price auto from mineral + location + grade </p></div>
-      <button type="button" (click)="openCustomerSettlementForm()" class="flex h-10 w-10 items-center justify-center rounded-full bg-black text-white"><i class="bi bi-plus-lg text-sm"></i></button>
-    </div>
+  <div class="min-h-full bg-[#F5F5F7] p-4 sm:p-6">
+    <div class="mx-auto max-w-7xl">
+      <div class="mb-6 flex items-center justify-between">
+        <div><h1 class="text-xl sm:text-2xl font-semibold">Customer Settlement</h1><p class="mt-1 text-sm text-[#6E6E73]">Price auto from mineral + location + grade </p></div>
+        <button type="button" (click)="openCustomerSettlementForm()" class="flex h-10 w-10 items-center justify-center rounded-full bg-black text-white"><i class="bi bi-plus-lg text-sm"></i></button>
+      </div>
 
-    <div class="mb-4">
-      <div class="relative w-full max-w-md"><i class="bi bi-search absolute left-4 top-1/2 -translate-y-1/2 text-sm text-[#6E6E73]"></i><input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search customer or location..." class="w-full rounded-xl border bg-white py-3 pl-11 pr-4 text-sm outline-none"></div>
-    </div>
+      <div class="mb-4">
+        <div class="relative w-full max-w-md"><i class="bi bi-search absolute left-4 top-1/2 -translate-y-1/2 text-sm text-[#6E6E73]"></i><input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search customer or location..." class="w-full rounded-xl border bg-white py-3 pl-11 pr-4 text-sm outline-none"></div>
+      </div>
 
-    <div class="hidden sm:block overflow-hidden rounded-2xl border bg-white">
-      <table class="w-full text-left text-sm">
-        <thead class="border-b bg-[#F5F5F7]/50">
+      <div class="hidden sm:block overflow-hidden rounded-2xl border bg-white">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b bg-[#F5F5F7]/50">
           <tr>
             <th class="px-4 py-3 text-xs uppercase text-[#6E6E73]">Customer</th>
             <th class="px-4 py-3 text-xs uppercase text-[#6E6E73]">Location</th>
@@ -20,47 +20,71 @@
             <th class="px-4 py-3 text-xs uppercase text-[#6E6E73]">Total</th>
             <th class="px-4 py-3 text-xs uppercase text-[#6E6E73]">Balance</th>
             <th class="px-4 py-3 text-xs uppercase text-[#6E6E73]">Status</th>
-
-<!--            <th class="px-4 py-3 text-xs uppercase text-right">Action</th>-->
-<!--            -->
           </tr>
-        </thead>
-        <tbody class="divide-y">
-          @for (s of filteredSettlements(); track s.id) {
-            <tr class="hover:bg-[#F5F5F7]">
-              <td class="px-4 py-3 font-medium">{{ s.customerName }}</td>
-              <td class="px-4 py-3"><span class="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">{{ s.locationName }}</span></td>
-              <td class="px-4 py-3">
-                <div class="flex flex-col gap-1">
-                  @for (item of s.items; track item.mineralId) {
-                    <span class="text-xs">{{ item.quantity }}kg {{ item.mineralName }} ({{ item.grade }}) @ ₦{{ item.unitPrice | number }} = <span class="font-medium">₦{{ item.amount | number }}</span></span>
-                  }
+          </thead>
+          <tbody class="divide-y">
+            @for (s of filteredSettlements(); track s.id) {
+              <tr class="hover:bg-[#F5F5F7]">
+                <td class="px-4 py-3 font-medium">{{ s.customerName }}</td>
+                <td class="px-4 py-3"><span class="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">{{ s.locationName }}</span></td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-col gap-1">
+                    @for (item of s.items; track item.mineralId) {
+                      <span class="text-xs">{{ item.quantity }}kg {{ item.mineralName }} ({{ item.grade }}) @ ₦{{ item.unitPrice | number }} = <span class="font-medium">₦{{ item.amount | number }}</span></span>
+                    }
+                  </div>
+                </td>
+                <td class="px-4 py-3 font-semibold">₦{{ s.totalAmount | number }}</td>
+                <td class="px-4 py-3" [class.text-red-600]="s.balance > 0">₦{{ s.balance | number }}</td>
+                <td class="px-4 py-3">@if (isSettlementPaid(s.id)) { <span class="rounded-full bg-green-50 px-2 py-1 text-xs text-green-700">Paid</span> } @else { <span class="rounded-full bg-orange-50 px-2 py-1 text-xs text-orange-700">{{ s.status }}</span> }</td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="px-6 py-12 text-center text-sm">No settlements — settle processing first</td></tr> }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FIXED MOBILE: now shows Balance + Status, same as desktop -->
+      <div class="sm:hidden space-y-2.5">
+        @for (s of filteredSettlements(); track s.id) {
+          <div class="rounded-2xl border bg-white p-4">
+            <div class="flex justify-between items-start gap-2">
+              <p class="text-sm font-semibold">{{ s.customerName }}</p>
+              <span class="text-xs rounded-full bg-blue-50 px-2 py-1 text-blue-700 shrink-0">{{ s.locationName }}</span>
+            </div>
+
+            <div class="mt-2 space-y-1">
+              @for (item of s.items; track item.mineralId) {
+                <div class="flex justify-between text-xs gap-2">
+                  <span>{{ item.quantity }}kg {{ item.mineralName }} ({{ item.grade }})</span>
+                  <span>₦{{ item.amount | number }}</span>
                 </div>
-              </td>
-              <td class="px-4 py-3 font-semibold">₦{{ s.totalAmount | number }}</td>
-              <td class="px-4 py-3" [class.text-red-600]="s.balance > 0">₦{{ s.balance | number }}</td>
-              <td class="px-4 py-3">@if (isSettlementPaid(s.id)) { <span class="rounded-full bg-green-50 px-2 py-1 text-xs text-green-700">Paid</span> } @else { <span class="rounded-full bg-orange-50 px-2 py-1 text-xs text-orange-700">{{ s.status }}</span> }</td>
+              }
+            </div>
 
-<!--              <td class="px-4 py-3 text-right"><button (click)="openPay(s)" [disabled]="isSettlementPaid(s.id)" class="rounded-full bg-black text-white px-3 py-1 text-xs disabled:opacity-30">Pay</button></td>-->
-<!--              -->
-            </tr>
-          } @empty { <tr><td colspan="7" class="px-6 py-12 text-center text-sm">No settlements — settle processing first</td></tr> }
-        </tbody>
-      </table>
-    </div>
+            <div class="mt-2 flex justify-between border-t pt-2">
+              <span class="text-xs font-semibold">Total</span>
+              <span class="text-sm font-bold">₦{{ s.totalAmount | number }}</span>
+            </div>
 
-    <div class="sm:hidden space-y-2.5">
-      @for (s of filteredSettlements(); track s.id) {
-        <div class="rounded-2xl border bg-white p-4">
-          <div class="flex justify-between"><p class="text-sm font-semibold">{{ s.customerName }}</p><span class="text-xs rounded-full bg-blue-50 px-2 py-1 text-blue-700">{{ s.locationName }}</span></div>
-          <div class="mt-2 space-y-1">@for (item of s.items; track item.mineralId) { <div class="flex justify-between text-xs"><span>{{ item.quantity }}kg {{ item.mineralName }} ({{ item.grade }})</span><span>₦{{ item.amount | number }}</span></div> }</div>
-          <div class="mt-2 flex justify-between border-t pt-2"><span class="text-xs font-semibold">Total</span><span class="text-sm font-bold">₦{{ s.totalAmount | number }}</span></div>
-<!--          -->
-<!--          <div class="mt-2 flex justify-between text-xs"><span>Balance: ₦{{ s.balance | number }}</span><button (click)="openPay(s)" class="rounded-full bg-black text-white px-3 py-1">Pay</button></div>-->
-<!--          -->
-        </div>
-      } @empty { <div class="rounded-2xl border bg-white py-12 text-center text-sm">No settlements</div> }
+            <!-- FIXED: Balance row was missing on mobile -->
+            <div class="mt-1 flex justify-between text-xs">
+              <span class="text-[#6E6E73]">Balance</span>
+              <span class="font-semibold" [class.text-red-600]="s.balance > 0">₦{{ s.balance | number }}</span>
+            </div>
+
+            <!-- FIXED: Status badge was missing on mobile -->
+            <div class="mt-2 flex justify-between items-center">
+              <span class="text-xs text-[#6E6E73]">Status</span>
+
+              @if (isSettlementPaid(s.id)) {
+                <span class="rounded-full bg-green-50 px-2 py-1 text-xs text-green-700">Paid</span>
+              } @else {
+                <span class="rounded-full bg-orange-50 px-2 py-1 text-xs text-orange-700">{{ s.status }}</span>
+              }
+            </div>
+          </div>
+        } @empty { <div class="rounded-2xl border bg-white py-12 text-center text-sm">No settlements</div> }
+      </div>
     </div>
   </div>
-</div>
 </ion-content>

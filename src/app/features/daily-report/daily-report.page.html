@@ -122,24 +122,89 @@
       }
 
       <div class="rounded-2xl bg-white border border-[#E5E5E7] overflow-hidden">
-        <div class="px-4 sm:px-6 py-4 border-b flex justify-between items-center">
-          <h3 class="font-semibold text-xs sm:text-sm">Audit Trail</h3>
-          <div class="flex gap-2">
-            @if(isSuperAdmin()) {
-              <button (click)="clearOldAudit()" class="text- bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">Clear >30d</button>
-              <button (click)="deleteAllAudit()" class="text- bg-red-100 text-red-700 px-2.5 py-1 rounded-full">{{deleting() ? '...' : 'Delete All'}}</button>
-            }
-            <span class="text- text-green-600">● Live</span>
+        <div class="px-4 sm:px-6 py-3 border-b flex flex-col gap-2">
+          <div class="flex justify-between items-center gap-2 flex-wrap">
+            <select [ngModel]="selectedLocation()" (ngModelChange)="onLocationChange($event)" class="text-xs bg-gray-100 px-2.5 py-1 rounded-full">
+              @for(loc of locations(); track loc) { <option [value]="loc">{{loc === 'All' ? 'All Locations' : loc}}</option> }
+            </select>
+            <h3 class="font-semibold text-xs sm:text-sm">Audit Trail <span class="text-[#6E6E73] font-normal">({{filteredAuditLogs().length}})</span></h3>
+            <div class="flex gap-2">
+              @if(isSuperAdmin()) {
+                <button (click)="clearOldAudit()" class="text- bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">Clear >30d</button>
+                <button (click)="deleteAllAudit()" class="text- bg-red-100 text-red-700 px-2.5 py-1 rounded-full">{{deleting() ? '...' : 'Delete All'}}</button>
+              }
+              <span class="text- text-green-600">● Live</span>
+            </div>
+
+          </div>
+          <!-- FILTER BAR -->
+          <div class="flex gap-1.5 flex-wrap">
+            <select [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event); onAuditFilterChange()" class="text-xs bg-gray-100 px-2.5 py-1 rounded-full">
+              <option value="All">All Categories</option>
+              <option value="Sales">Sales</option>
+              <option value="Expenses">Expenses</option>
+              <option value="Operations">Operations</option>
+              <option value="People">People</option>
+            </select>
+            <select [ngModel]="selectedAction()" (ngModelChange)="selectedAction.set($event); onAuditFilterChange()" class="text-xs bg-gray-100 px-2.5 py-1 rounded-full">
+              <option value="All">All Actions</option>
+              <option value="CREATE">Created</option>
+              <option value="UPDATE">Updated</option>
+<!--              <option value="DELETE">Deleted</option>-->
+<!--              <option value="PAYMENT">Payment</option>-->
+<!--              <option value="DEDUCT">Deducted</option>-->
+              <option value="LOGIN">Login</option>
+            </select>
+            <select [ngModel]="selectedDate()" (ngModelChange)="selectedDate.set($event); onAuditFilterChange()" class="text-xs bg-gray-100 px-2.5 py-1 rounded-full">
+              <option value="All">All Time</option>
+              <option value="Today">Today</option>
+              <option value="Week">This Week</option>
+              <option value="Month">This Month</option>
+            </select>
+            <input [ngModel]="auditSearch()" (ngModelChange)="auditSearch.set($event); onAuditFilterChange()" placeholder="Search staff / description..." class="text-xs bg-gray-100 px-2.5 py-1 rounded-full flex-1 min-w- outline-none" />
           </div>
         </div>
-        <div class="divide-y divide-[#E5E5E7]">
-          @for(log of auditLogs(); track log.id) {
-            @let lInfo = getStaffInfo(log.userEmail);
-            <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 text-xs">
-              <span class="truncate"><b>{{lInfo.name}}</b> ({{lInfo.email}}) - {{log.description}}</span>
-              <span class="text- text-[#6E6E73] shrink-0">{{log.createdAt?.toDate() | date:'short'}}</span>
+        <!-- DESKTOP TABLE - compact rows -->
+        <div class="hidden sm:block overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead class="bg-[#F5F5F7] text-[#6E6E73]"><tr><th class="px-4 py-1.5 text-left font-semibold">Date</th><th class="px-4 py-1.5 text-left font-semibold">Staff</th><th class="px-4 py-1.5 text-left font-semibold">Action</th><th class="px-4 py-1.5 text-left font-semibold">Details</th></tr></thead>
+            <tbody class="divide-y divide-[#E5E5E7]">
+              @for(log of paginatedAuditLogs(); track log.id) {
+                <tr class="hover:bg-[#F5F5F7]">
+                  <td class="px-4 py-1.5 whitespace-nowrap text-[#6E6E73]">{{formatAuditDate(log.createdAt)}}</td>
+                  <td class="px-4 py-1.5 whitespace-nowrap font-medium">{{getStaffName(log.userEmail)}}</td>
+                  <td class="px-4 py-1.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-black text-white text-">{{log.action}}</span> <span class="text-[#6E6E73]">{{log.collection}}</span></td>
+                  <td class="px-4 py-1.5 leading-tight">{{log.description}}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="px-4 py-6 text-center text-[#6E6E73]">No audits for this location</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- MOBILE CARDS - compact -->
+        <div class="sm:hidden divide-y divide-[#E5E5E7]">
+          @for(log of paginatedAuditLogs(); track log.id) {
+            <div class="px-4 py-2">
+              <div class="flex justify-between gap-2">
+                <p class="text-xs font-semibold truncate">{{getStaffName(log.userEmail)}}</p>
+                <p class="text- text-[#6E6E73] shrink-0">{{formatAuditDate(log.createdAt)}}</p>
+              </div>
+              <p class="text- mt-0.5"><span class="px-1 rounded bg-black text-white text-">{{log.action}}</span> <span class="text-[#6E6E73]">{{log.collection}}</span></p>
+              <p class="text-xs mt-0.5 leading-tight">{{log.description}}</p>
             </div>
+          } @empty {
+            <div class="p-6 text-center text-xs text-[#6E6E73]">No audits for this location</div>
           }
+        </div>
+        <!-- PAGINATION -->
+        <div class="px-4 py-2.5 border-t flex items-center justify-between gap-2 text-xs">
+          <span class="text-[#6E6E73]">Page {{auditPage()}} of {{totalAuditPages()}} • {{filteredAuditLogs().length}} audits</span>
+          <div class="flex gap-1.5">
+            <button (click)="prevAuditPage()" [disabled]="auditPage() === 1" class="px-3 py-1 rounded-full bg-gray-100 disabled:opacity-40">Prev</button>
+            <button (click)="nextAuditPage()" [disabled]="auditPage() === totalAuditPages()" class="px-3 py-1 rounded-full bg-black text-white disabled:opacity-40">Next</button>
+          </div>
         </div>
       </div>
 

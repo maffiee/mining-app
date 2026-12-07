@@ -14,6 +14,8 @@ export interface CustomerSettlement {
   customerName: string;
   locationId: string;
   locationName: string;
+  sourceLocation: string;
+  sourceLocationName: string;
   items: SettlementItem[];
   totalQuantity: number;
   totalAmount: number;

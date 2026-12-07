@@ -27,11 +27,7 @@ export class MineralProcessingFormComponent implements OnInit {
   private readonly mineralService = inject(MineralListService);
   private readonly dialogRef = inject(MatDialogRef<MineralProcessingFormComponent>);
   private readonly toast = inject(ToastService);
-  // private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as { record: MineralProcessing } | null;
   private readonly dialogData = inject<DialogData>(MAT_DIALOG_DATA, { optional: true });
-
-
-
 
   readonly customers = toSignal(this.customerService.getCustomers(), { initialValue: [] as any[] });
   readonly intakes = toSignal(this.materialIntakeService.getMaterialIntakes(), { initialValue: [] as any[] });
@@ -140,12 +136,18 @@ export class MineralProcessingFormComponent implements OnInit {
     if (this.isEditMode && this.dialogData?.record) {
       setTimeout(() => this.patchForEdit(this.dialogData!.record!), 150);
     } else if (this.isFromIntake) {
-      setTimeout(() => this.prefillFromIntake(), 150);
+      setTimeout(() => this.prefillFromIntake(), 300);
     }
   }
 
-  private prefillFromIntake(): void {
-    const intake = this.dialogData?.intake || this.intakes().find((i: any) => i.id === this.dialogData?.intakeId);
+  // CHANGE 1: Backup getById if list not ready yet
+  private async prefillFromIntake(): Promise<void> {
+    let intake = this.dialogData?.intake || this.intakes().find((i: any) => i.id === this.dialogData?.intakeId);
+    if (!intake && this.dialogData?.intakeId) {
+      try {
+        intake = await this.materialIntakeService.getById(this.dialogData.intakeId);
+      } catch { intake = null; }
+    }
     if (!intake) return;
     this.form.patchValue({ intakeId: intake.id, customerId: intake.customerId, customerName: intake.customerName, locationId: intake.locationId, locationName: intake.locationName, inputQuantity: intake.quantity, inputUnit: intake.unit || 'kg' });
     this.form.get('intakeId')?.disable();
@@ -157,7 +159,6 @@ export class MineralProcessingFormComponent implements OnInit {
     (record.outputs || []).forEach((o: any) => this.outputsArray.push(this.createOutputGroup(o)));
     if (this.outputsArray.length === 0) this.addOutput();
 
-    // FIX: removed { emitEvent: false } — this was blocking render
     this.form.patchValue({
       intakeId: record.intakeId, customerId: record.customerId, customerName: record.customerName,
       locationId: record.locationId, locationName: record.locationName,
@@ -200,11 +201,13 @@ export class MineralProcessingFormComponent implements OnInit {
         this.toast.success('Minerail(s) Updated successfully');
         this.dialogRef.close({ saved: true, isEdit:true, id: this.editingId, processing: { ...payload, id: this.editingId}});
       } else {
-       const newId: string =  await this.processingService.create(payload as any);
-        await this.materialIntakeService.markAsCompleted(v.intakeId);
+        const newId: string = await this.processingService.create(payload as any);
+        // CHANGE 2: Don't fail processing if intake already completed
+        try {
+          await this.materialIntakeService.markAsCompleted(v.intakeId);
+        } catch { /* already completed - ignore, processing already saved */ }
         this.toast.success('Minerial(s) Processed successfully');
         this.dialogRef.close({ saved: true, isEdit: false, id: newId, processing: { ...payload, id: newId} });
-
       }
     } catch (e: any) { this.errorMessage = e.message; } finally { this.loading = false; }
   }

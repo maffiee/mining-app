@@ -1,64 +1,124 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/40">
+<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
   <div class="absolute inset-0" (click)="close()"></div>
-  <div class="relative w-full max-w-md bg-white rounded-xl flex flex-col max-h- overflow-hidden shadow-2xl border border-gray-200">
 
-    <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
-      <div>
-        <h2 class="text- font-semibold text-black">{{ isEditMode ? 'Edit Intake' : 'New RAW Intake' }}</h2>
-        <p class="text- text-gray-500 mt-0.5">Raw ore from location</p>
-      </div>
-      <button type="button" (click)="close()" class="h-6 w-6 flex items-center justify-center rounded-full bg-white border border-gray-200 text-black"><i class="bi bi-x-lg text-"></i></button>
+  <div class="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5">
+
+    <!-- Header -->
+    <div class="flex shrink-0 items-center justify-between border-b border-black/5 px-4 py-3">
+      <h2 class="truncate text-[16px] font-semibold tracking-tight text-[#1F2326]">{{ isEditMode ? 'Edit Intake' : 'New RAW Intake' }}</h2>
+      <button type="button" (click)="close()" aria-label="Close"
+              class="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2F0EC] text-[#6B6F73] transition hover:bg-[#E8E5E0] active:scale-90">
+        <i class="bi bi-x-lg text-xs"></i>
+      </button>
     </div>
 
-    <form [formGroup]="materialIntakeForm" (ngSubmit)="save()" class="flex flex-col flex-1 overflow-hidden bg-white">
-      <div class="flex-1 overflow-y-auto space-y-3 p-4">
+    <form [formGroup]="materialIntakeForm" (ngSubmit)="save()" class="flex flex-1 flex-col overflow-hidden bg-white">
 
-        <div>
-          <label class="mb-1 block text- font-medium text-black">Customer *</label>
-          <select formControlName="customerId" (change)="onCustomerChange()" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black focus:ring-0">
-            <option value="">Select customer</option>
-            @for (c of customerList(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
-          </select>
-        </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <div class="grid grid-cols-2 gap-2.5">
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text- font-medium text-black">Location *</label>
-            <select formControlName="locationId" (change)="onLocationChange()" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
-              <option value="">Select location</option>
+          <!-- Customer (full row) -->
+          <div class="relative col-span-2">
+            <i class="bi bi-person absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#8A8D91]"></i>
+            <select formControlName="customerId" (change)="onCustomerChange()"
+                    class="w-full appearance-none rounded-xl bg-[#F2F0EC] py-2 pl-9 pr-8 text-sm text-[#1F2326] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40">
+              <option value="" disabled>Select customer *</option>
+              @for (c of customerList(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+            </select>
+            <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8A8D91]"></i>
+          </div>
+
+          <!-- Tin Shed -->
+          <div class="relative">
+            <i class="bi bi-building absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#8A8D91]"></i>
+            <select formControlName="locationId" (change)="onLocationChange()"
+                    class="w-full appearance-none rounded-xl bg-[#F2F0EC] py-2 pl-9 pr-8 text-sm text-[#1F2326] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40">
+              <option value="" disabled>Tin shed *</option>
               @for (loc of locations(); track loc.id) { <option [value]="loc.id">{{ loc.name }}</option> }
             </select>
+            <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8A8D91]"></i>
           </div>
-          <div>
-            <label class="mb-1 block text- font-medium text-black">Date *</label>
-            <input type="date" formControlName="date" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
-          </div>
-        </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text- font-medium text-black">RAW Qty (kg) *</label>
-            <input type="number" formControlName="quantity" min="1" placeholder="50" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black placeholder:text-gray-400 outline-none focus:border-black">
+          <!-- Date -->
+          <div class="relative">
+            <input type="date" formControlName="date"
+                   class="w-full rounded-xl bg-[#F2F0EC] px-3 py-2 text-sm text-[#1F2326] outline-none transition [color-scheme:light] focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40" />
           </div>
-          <div>
-            <label class="mb-1 block text- font-medium text-black">Unit</label>
-            <select formControlName="unit" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black outline-none focus:border-black">
+
+          <!-- Source (full row, searchable) -->
+          <div class="relative col-span-2">
+            <i class="bi bi-geo-alt absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#8A8D91]"></i>
+            <input type="text"
+                   formControlName="sourceLocation"
+                   (input)="onSourceInput($event)"
+
+                   (blur)="onSourceBlur()"
+                   placeholder="Source * (search or type new, e.g. Lagos)"
+                   autocomplete="off"
+                   class="w-full rounded-xl bg-[#F2F0EC] py-2 pl-9 pr-3 text-sm text-[#1F2326] outline-none transition placeholder:text-[#8A8D91] focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40" />
+
+            @if (showSourceDropdown()) {
+              <div class="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10" (mousedown)="$event.preventDefault()">                @for (s of filteredSources(); track s) {
+                  <button type="button" (mousedown)="selectSource(s)"
+                          class="block w-full rounded-lg px-3 py-2 text-left text-sm text-[#1F2326] transition hover:bg-[#F2F0EC]">{{ s }}</button>
+                } @empty {
+                  @if (sourceSearch().trim()) {
+                    <button type="button" (mousedown)="selectSource(sourceSearch().trim())"
+                            class="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-[#B0583A] transition hover:bg-[#F2E0D8]">
+                      + Add "{{ sourceSearch().trim() }}" as new source
+                    </button>
+                  } @else {
+                    <p class="px-3 py-2 text-sm text-[#8A8D91]">No sources yet - type to add one</p>
+                  }
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Qty -->
+          <div class="relative">
+            <i class="bi bi-box-seam absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#8A8D91]"></i>
+            <input type="number" formControlName="quantity" min="1" placeholder="RAW Qty *"
+                   class="w-full rounded-xl bg-[#F2F0EC] py-2 pl-9 pr-3 text-sm text-[#1F2326] outline-none transition placeholder:text-[#8A8D91] focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40" />
+          </div>
+
+          <!-- Unit -->
+          <div class="relative">
+            <i class="bi bi-rulers absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#8A8D91]"></i>
+            <select formControlName="unit"
+                    class="w-full appearance-none rounded-xl bg-[#F2F0EC] py-2 pl-9 pr-8 text-sm text-[#1F2326] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40">
               <option value="kg">kg</option><option value="bags">Bags</option><option value="tons">Tons</option>
             </select>
+            <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8A8D91]"></i>
           </div>
+
+          <!-- Notes (full row) -->
+          <textarea formControlName="notes" rows="2" placeholder="Notes (optional)"
+                    class="col-span-2 w-full resize-none rounded-xl bg-[#F2F0EC] px-3 py-2 text-sm text-[#1F2326] outline-none transition placeholder:text-[#8A8D91] focus:bg-white focus:ring-2 focus:ring-[#B0583A]/40"></textarea>
         </div>
 
-        <div>
-          <label class="mb-1 block text- font-medium text-black">Notes</label>
-          <textarea formControlName="notes" rows="2" placeholder="Optional" class="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text- text-black placeholder:text-gray-400 outline-none focus:border-black resize-none"></textarea>
-        </div>
-
-        @if (errorMessage) { <div class="rounded-md border border-red-300 bg-white px-3 py-2 text- text-red-600">{{ errorMessage }}</div> }
+        @if (errorMessage) {
+          <div class="mt-2.5 flex items-start gap-2 rounded-xl bg-[#F2E0D8] px-3 py-2 text-sm text-[#A8432A]">
+            <i class="bi bi-exclamation-circle-fill mt-0.5 text-[13px]"></i>
+            <span>{{ errorMessage }}</span>
+          </div>
+        }
       </div>
 
-      <div class="flex gap-2 border-t border-gray-200 p-3 bg-white">
-        <button type="button" (click)="close()" class="flex-1 h-9 rounded-full border border-gray-300 bg-white text- font-medium text-black">Cancel</button>
-        <button type="submit" [disabled]="loading" class="flex-1 h-9 rounded-full bg-black text-white text- font-medium disabled:opacity-40">{{ loading ? 'Saving...' : isEditMode ? 'Update' : 'Save' }}</button>
+      <!-- Footer -->
+      <div class="flex shrink-0 gap-2.5 border-t border-black/5 p-3">
+        <button type="button" (click)="close()"
+                class="flex-1 rounded-full bg-[#F2F0EC] px-5 py-2 text-sm font-medium text-[#1F2326] transition hover:bg-[#E8E5E0] active:scale-95">
+          Cancel
+        </button>
+        <button type="submit" [disabled]="loading"
+                class="flex-1 rounded-full bg-[#B0583A] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#9C4D32] active:scale-95 disabled:opacity-50">
+          @if (loading) {
+            <span class="flex items-center justify-center gap-2"><i class="bi bi-arrow-repeat animate-spin"></i>Saving...</span>
+          } @else {
+            {{ isEditMode ? 'Update' : 'Save' }}
+          }
+        </button>
       </div>
     </form>
   </div>

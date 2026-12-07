@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatDialogRef,MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe, CommonModule } from '@angular/common';
 import { MineralProcessingService } from '../../mineral-processing/mineral-processing-service';
@@ -48,6 +48,7 @@ export class CustomerSettlementFormComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const processingId = this.dialogData?.processingId;
     if (processingId) {
+      // FIXED: no setTimeout guess - selectProcessing already retries
       await this.selectProcessing(processingId);
     }
   }
@@ -55,23 +56,44 @@ export class CustomerSettlementFormComponent implements OnInit {
   async selectProcessing(id: string): Promise<void> {
     this.selectedProcessingId.set(id);
     this.form.controls.processingId.setValue(id);
-    const processing =
+    let processing =
       (this.processingRecords() as any[]).find((r: any) => r.id === id) ||
-      (this.dialogData?.processing?.id === id ? this.dialogData.processing : null);    if (!processing) return;
+      (this.dialogData?.processing?.id === id ? this.dialogData.processing : null);
+
+    // Retry up to 5 times - DB may not have synced yet
+    for (let attempt = 0; attempt < 5 && !processing && id; attempt++) {
+      try {
+        processing = await this.processingService.getById(id);
+      } catch { processing = null; }
+      if (!processing) await new Promise(r => setTimeout(r, 300));
+    }
+
+    // FIXED: guard - don't crash if still not found
+    if (!processing) {
+      this.errorMessage = 'Processing record not found. Close and try again.';
+      this.pricedItems.set([]);
+      return;
+    }
 
     this.loadingPrice = true;
     this.errorMessage = '';
     try {
       const priced = [];
       for (const output of processing.outputs || []) {
-        const unitPrice = await this.settlementService.getPrice(output.mineralId, processing.locationId, output.grade);
+        const qty = Number(output.quantity);
+        const res = await this.settlementService.getTotal(output.mineralId, processing.locationId, output.grade, qty);
+        // FIXED: same rule as service - unitPrice ALWAYS pricePerKg, amount ALWAYS total
+        // Before: 1.1kg showed @ ₦210 = ₦210
+        // Now: 1.1kg shows @ ₦190.91 = ₦210
+        const unitPrice = res.pricePerKg;
+        const amount = res.total;
         priced.push({
           mineralId: output.mineralId,
           mineralName: output.mineralName,
           grade: output.grade,
-          quantity: Number(output.quantity),
+          quantity: qty,
           unitPrice,
-          amount: Number(output.quantity) * unitPrice,
+          amount,
         });
       }
       this.pricedItems.set(priced);
@@ -92,19 +114,23 @@ export class CustomerSettlementFormComponent implements OnInit {
 
   async save(): Promise<void> {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    const processing = this.selectedProcessing();
-    if (!processing) { this.errorMessage = 'Select processing'; return; }
+    const processing = this.selectedProcessing() || (this.dialogData?.processing as any);
+    let proc = processing;
+    if (!proc) {
+      try { proc = await this.processingService.getById(this.selectedProcessingId()); } catch { proc = null; }
+    }
+    if (!proc) { this.errorMessage = 'Select processing'; return; }
     if (this.pricedItems().length === 0) { this.errorMessage = 'No priced items'; return; }
 
     this.loading = true;
     try {
       const calc = this.amounts();
       const newId: string = await this.settlementService.create({
-        processingId: processing.id,
-        customerId: processing.customerId,
-        customerName: processing.customerName,
-        locationId: processing.locationId,
-        locationName: processing.locationName,
+        processingId: proc.id,
+        customerId: proc.customerId,
+        customerName: proc.customerName,
+        locationId: proc.locationId,
+        locationName: proc.locationName,
         items: calc.items,
         totalQuantity: calc.items.reduce((s: number, i: any) => s + i.quantity, 0),
         totalAmount: calc.total,
@@ -114,7 +140,7 @@ export class CustomerSettlementFormComponent implements OnInit {
         date: new Date().toISOString().split('T')[0],
       } as any);
       this.toast.success('Settlement created successfully');
-      this.dialogRef.close({saved: true, settlementId: newId, settlement: {id:newId} });
+      this.dialogRef.close({ saved: true, id: newId, settlementId: newId, settlement: { id: newId } });
     } catch (e: any) {
       this.errorMessage = e.message || 'Unable to create settlement';
     } finally { this.loading = false; }

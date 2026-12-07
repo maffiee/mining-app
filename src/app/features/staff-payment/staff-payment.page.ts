@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { StaffPaymentService } from './staff-payment.service';
+import { SyncService } from 'src/app/core/services/sync.service';
 
 @Component({
   selector: 'app-staff-payment-list',
@@ -15,6 +16,19 @@ export class StaffPaymentPage {
   private readonly service = inject(StaffPaymentService);
   readonly payments = toSignal(this.service.getAll(), { initialValue: [] as any[] });
   readonly searchMonth = signal(new Date().toISOString().substring(0,7));
+  private readonly sync = inject(SyncService);
+
+  // FIX: SyncService was injected but never called. Now it runs on open.
+  async ngOnInit() {
+    if (navigator.onLine) {
+      await this.sync.syncCollection('staffPayments').catch(() => {});
+      await this.sync.syncCollection('staffPayment').catch(() => {});
+      await this.sync.syncCollection('staff').catch(() => {});
+    }
+    const s: any = this.service as any;
+    if (s.reload) await s.reload().catch(() => {});
+  }
+
 
   readonly filtered = computed(() => {
     const month = this.searchMonth();

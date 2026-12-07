@@ -7,6 +7,7 @@ import { MineralListService, Minerals } from './mineral-list.service';
 import { MineralFormComponent } from './mineral-list-form/mineral-list-form.component';
 import { ToastService } from 'src/app/core/services/toast';
 import { AlertService } from 'src/app/core/services/alert';
+import { SyncService } from 'src/app/core/services/sync.service';
 
 @Component({
   selector: 'app-mineral-list',
@@ -20,6 +21,8 @@ export class MineralListPage implements OnInit {
   private dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly alert = inject(AlertService);
+  private readonly sync = inject(SyncService);
+
 
   minerals: Minerals[] = [];
   filteredMinerals: Minerals[] = [];
@@ -27,6 +30,11 @@ export class MineralListPage implements OnInit {
   loading = true;
 
   async ngOnInit() {
+    // FIX: Sync first, then load from local. Was only loading local, so new tab was empty.
+    if (navigator.onLine) {
+      await this.sync.syncCollection('minerals').catch(() => {});
+      await this.sync.syncCollection('mineralList').catch(() => {});
+    }
     await this.getAll();
   }
 

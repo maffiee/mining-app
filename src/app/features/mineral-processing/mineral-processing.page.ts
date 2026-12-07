@@ -9,10 +9,10 @@ import { MineralProcessingFormComponent } from './mineral-processing-form/minera
 import { MineralProcessing } from './mineral-processing.model';
 import { AuthService } from '../../core/services/auth.service';
 import { Router, ActivatedRoute } from '@angular/router';
-import { ToastService} from "../../core/services/toast";
-import { MaterialIntakeService} from "../material-intake/material-intake.service";
-import {Subscription} from "rxjs";
-
+import { ToastService } from "../../core/services/toast";
+import { MaterialIntakeService } from "../material-intake/material-intake.service";
+import { SyncService } from '../../core/services/sync.service';
+import { Subscription } from "rxjs";
 
 @Component({
   selector: 'app-mineral-processing-list',
@@ -20,14 +20,15 @@ import {Subscription} from "rxjs";
   imports: [IonContent, FormsModule, DecimalPipe, DatePipe, CommonModule],
   templateUrl: './mineral-processing.page.html',
 })
-export class MineralProcessingPage implements  OnInit, OnDestroy {
+export class MineralProcessingPage implements OnInit, OnDestroy {
   private readonly service = inject(MineralProcessingService);
   private readonly dialog = inject(MatDialog);
-  private readonly authService = inject(AuthService); //
-  private readonly router = inject(Router); //
-  private readonly toast = inject(ToastService); //
-  private readonly route = inject(ActivatedRoute)
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
   private readonly materialIntakeService = inject(MaterialIntakeService);
+  private readonly sync = inject(SyncService);
 
   private querySub?: Subscription;
   private modalOpen = false;
@@ -35,26 +36,31 @@ export class MineralProcessingPage implements  OnInit, OnDestroy {
 
   readonly records = toSignal(this.service.getAll(), { initialValue: [] as MineralProcessing[] });
   readonly searchTerm = signal('');
-  readonly isOwner = this.authService.isOwner; // <-- ADD, expose to template
+  readonly isOwner = this.authService.isOwner;
 
   readonly filteredRecords = computed(() => {
     const search = this.searchTerm().trim().toLowerCase();
     if (!search) return this.records();
     return this.records().filter((record) =>
-      record.customerName.toLowerCase().includes(search) ||
+      (record.customerName || '').toLowerCase().includes(search) ||
       (record.locationName || '').toLowerCase().includes(search) ||
-      (record.outputs || []).some((o: any) => o.mineralName.toLowerCase().includes(search))
+      (record.outputs || []).some((o: any) => (o.mineralName || '').toLowerCase().includes(search))
     );
   });
 
-  ngOnInit() {
+  async ngOnInit() {
+    // FIXED: pull from Firebase FIRST - after clear site data, local is empty
+    if (navigator.onLine) {
+      await this.sync.syncCollection('mineralProcessing').catch(() => {});
+      await this.sync.syncCollection('materialIntakes').catch(() => {});
+    }
+    await this.service.reload();
     this.querySub = this.route.queryParamMap.subscribe(paramas => {
       const intakeId = paramas.get('intakeId');
       if (!intakeId || intakeId === this.handledId || this.modalOpen) return;
       this.handledId = intakeId;
       this.openProcessingForIntake(intakeId);
-
-    })
+    });
   }
 
   ngOnDestroy(): void { this.querySub?.unsubscribe(); }
@@ -62,6 +68,17 @@ export class MineralProcessingPage implements  OnInit, OnDestroy {
   private clearParam(): void {
     this.handledId = null;
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
+  private async waitForProcessing(id: string): Promise<any | null> {
+    for (let i = 0; i < 10; i++) {
+      try {
+        const proc = await this.service.getById(id);
+        if (proc) return proc;
+      } catch {}
+      await new Promise(r => setTimeout(r, 200));
+    }
+    return null;
   }
 
   private async openProcessingForIntake(intakeId: string): Promise<void> {
@@ -77,16 +94,17 @@ export class MineralProcessingPage implements  OnInit, OnDestroy {
         width: '750px', maxWidth: '95vw',
         data: { intakeId: intake.id, intake }
       });
-      ref.afterClosed().subscribe((result: any) => {
+      ref.afterClosed().subscribe(async (result: any) => {
         this.modalOpen = false;
-        //this.clearParam();
-        const processingId = result?.processingId?.id || result.id;
-        if (result?.saved && !result.isEdit && processingId) {
+        if (!result?.saved) { this.clearParam(); return; }
+        this.clearParam();
+        const processingId = result?.id || result?.processing?.id || result?.processingId?.id;
+        if (!result.isEdit && processingId) {
           this.toast.success('Processing completed. Opening settlement form...');
+          const proc = await this.waitForProcessing(processingId);
           this.router.navigate(['/app/customer-settlement'], {
-            queryParams: {
-              processingId,
-            },
+            queryParams: { processingId },
+            state: { processing: proc },
           });
         }
       });
@@ -96,34 +114,24 @@ export class MineralProcessingPage implements  OnInit, OnDestroy {
     }
   }
 
-
-  // openAddProcessing(): void {
-  //   this.dialog.open(MineralProcessingFormComponent, {
-  //     width: '750px',
-  //     maxWidth: '95vw',
-  //     data: null
-  //   });
-  // }
   openMineralProcessingForm(): void {
     const dialogRef = this.dialog.open(MineralProcessingFormComponent, {
       width: '750px', maxWidth: '95vw', disableClose: true,
     });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (!result?.saved || result.isEdit || !result.id) {
+    dialogRef.afterClosed().subscribe(async result => {
+      if (!result?.saved || result?.isEdit || !result?.id) {
         return;
       }
-
-      this.router.navigate(['/app/customer-settlement'], {
-        queryParams: {
-          processingId: result.id,
-        },
+      const proc = await this.waitForProcessing(result.id);
+     await this.router.navigate(['/app/customer-settlement'], {
+        queryParams: { processingId: result.id },
+        state: { processing: proc },
       });
     });
   }
 
   openEditProcessing(record: MineralProcessing): void {
-    // extra guard: double-check owner in TS too
     if (!this.isOwner()) return;
     this.dialog.open(MineralProcessingFormComponent, {
       width: '750px',

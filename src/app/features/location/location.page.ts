@@ -7,6 +7,7 @@ import { LocationService, LocationModel } from './location.service';
 import { LocationFormComponent } from './location-form/location-form.component';
 import { ToastService } from 'src/app/core/services/toast';
 import { AlertService } from 'src/app/core/services/alert';
+import { SyncService } from 'src/app/core/services/sync.service';
 
 @Component({
   selector: 'app-location',
@@ -19,13 +20,20 @@ export class LocationPage implements OnInit {
   private dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly alert = inject(AlertService);
+  private readonly sync = inject(SyncService);
 
   locations: LocationModel[] = [];
   filteredLocations: LocationModel[] = [];
   searchTerm = '';
   loading = true;
 
-  async ngOnInit() { await this.getAll(); }
+  async ngOnInit() {
+    // FIX: Sync first, then load from local. Was only loading local, so new tab was empty.
+    if (navigator.onLine) {
+      await this.sync.syncCollection('locations').catch(() => {});
+    }
+    await this.getAll();
+  }
 
   async getAll() {
     this.loading = true;
@@ -57,7 +65,7 @@ export class LocationPage implements OnInit {
       await this.service.toggleActive(loc.id!, !(loc.isActive!==false));
       this.toast.success('Location status updated successfully');
       await this.getAll();
-    } catch(e:any){ 
+    } catch(e:any){
       await this.alert.info(e?.message ?? 'Unable to update location status.');
      }
   }

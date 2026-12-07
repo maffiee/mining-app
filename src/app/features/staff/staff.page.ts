@@ -8,6 +8,7 @@ import { StaffService } from './staff.service';
 import { StaffFormComponent } from './staff-form/staff-form.component';
 import { StaffPaymentFormComponent } from './staff-payment-form/staff-payment-form.component';
 import { StaffPaymentService } from '../staff-payment/staff-payment.service';
+import { SyncService } from 'src/app/core/services/sync.service';
 
 @Component({
   selector: 'app-staff-list',
@@ -19,6 +20,7 @@ export class StaffPage {
   private readonly service = inject(StaffService);
   private readonly paymentService = inject(StaffPaymentService);
   private readonly dialog = inject(MatDialog);
+  private readonly sync = inject(SyncService);
 
   readonly staffList = toSignal(this.service.getAll(), { initialValue: [] as any[] });
   readonly payments = toSignal(this.paymentService.getAll(), { initialValue: [] as any[] });
@@ -26,6 +28,19 @@ export class StaffPage {
   readonly bulkPaying = signal(false);
 
   readonly currentMonth = new Date().toISOString().substring(0,7);
+
+  // FIX: New tab has empty local DB. Must sync on open, then reload.
+  async ngOnInit() {
+    if (navigator.onLine) {
+      await this.sync.syncCollection('staff').catch(() => {});
+      await this.sync.syncCollection('staffPayments').catch(() => {});
+      await this.sync.syncCollection('staffPayment').catch(() => {});
+    }
+    const s1: any = this.service as any;
+    const s2: any = this.paymentService as any;
+    if (s1.reload) await s1.reload().catch(() => {});
+    if (s2.reload) await s2.reload().catch(() => {});
+  }
 
   readonly paidIdsThisMonth = computed(() => {
     const set = new Set<string>();
