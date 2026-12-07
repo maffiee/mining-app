@@ -15,6 +15,8 @@ export interface MineralProcessing {
   customerName: string;
   locationId: string;
   locationName: string;
+  sourceLocation: string;
+  sourceLocationName: string;
   inputQuantity: number;
   inputUnit: string;
   outputs: MineralOutput[];

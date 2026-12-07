@@ -7,6 +7,7 @@ import { CustomerService } from '../../customers/customer.service';
 import { Customer } from '../../customers/customer.model';
 import { LocationService } from '../../location/location.service';
 import { ToastService } from 'src/app/core/services/toast';
+import { SourceLocationService} from "../../source-location/source-location.service";
 
 @Component({
   selector: 'app-material-intake-form',
@@ -25,6 +26,16 @@ export class MaterialIntakeFormComponent implements OnInit {
 
   readonly customerList = signal<Customer[]>([]);
   readonly locations = signal<any[]>([]);
+  private readonly sourceService = inject(SourceLocationService);
+  readonly sourceList = signal<string[]>([]);
+  readonly sourceSearch = signal('');
+  readonly showSourceDropdown = signal(false);
+
+  filteredSources = () => {
+    const q = this.sourceSearch().toLowerCase().trim();
+    if (!q) return this.sourceList();
+    return this.sourceList().filter(s => s.toLowerCase().includes(q));
+  };
 
   loading = false;
   errorMessage = '';
@@ -36,6 +47,7 @@ export class MaterialIntakeFormComponent implements OnInit {
       customerId: ['', Validators.required],
       locationId: ['', Validators.required],
       locationName: ['', Validators.required],
+      sourceLocation: ['', Validators.required],
       quantity: [0, [Validators.required, Validators.min(1)]],
       unit: ['kg', Validators.required],
       date: [new Date().toISOString().split('T')[0], Validators.required],
@@ -46,6 +58,7 @@ export class MaterialIntakeFormComponent implements OnInit {
   get isEditMode(): boolean { return !!this.data; }
 
   async ngOnInit(): Promise<void> {
+    this.sourceList.set(await this.sourceService.getAll());
     try {
       const result: any = this.locationService.getAll();
       if (result && typeof result.then === 'function') {
@@ -62,16 +75,25 @@ export class MaterialIntakeFormComponent implements OnInit {
         customerId: this.data.customerId,
         locationId: (this.data as any).locationId,
         locationName: (this.data as any).locationName,
+        sourceLocation: (this.data as any).sourceLocation || (this.data as any).sourceLocationName || '',
         quantity: Number(this.data.quantity),
         unit: this.data.unit,
         date: this.data.date,
         notes: this.data.notes ?? '',
       });
+      this.sourceSearch.set((this.data as any).sourceLocation || '');
     }
 
     this.customerService.getCustomers().subscribe(customers => {
-      this.customerList.set(customers);
       const selectedId = this.materialIntakeForm.get('customerId')?.value || this.data?.customerId;
+      // Only Active + old customers with no status. Blocked / Inactive hidden.
+      // But keep the currently selected one even if Blocked, so Edit still works.
+      const activeOnly = customers.filter(c => {
+        const s = (c as any).status;
+        if (c.id === selectedId) return true;
+        return !s || s === 'active' || s === 'Active';
+      });
+      this.customerList.set(activeOnly);
       const match = customers.find(c => c.id === selectedId);
       if (match) this.materialIntakeForm.patchValue({ customerName: match.name, customerId: match.id });
     });
@@ -89,6 +111,24 @@ export class MaterialIntakeFormComponent implements OnInit {
     if (loc) this.materialIntakeForm.patchValue({ locationId: loc.id, locationName: loc.name });
   }
 
+  onSourceInput(event: Event) {
+    const value = (event.target as HTMLInputElement)?.value ?? '';
+    this.sourceSearch.set(value);
+    this.materialIntakeForm.patchValue({ sourceLocation: value });
+    // Only show when typing, never on click
+    this.showSourceDropdown.set(value.trim().length > 0);
+  }
+
+  selectSource(name: string) {
+    this.materialIntakeForm.patchValue({ sourceLocation: name });
+    this.sourceSearch.set(name);
+    this.showSourceDropdown.set(false);
+  }
+  onSourceBlur() {
+    setTimeout(() => this.showSourceDropdown.set(false), 200);
+  }
+
+
   close(): void { this.dialogRef.close(); }
 
   async save(): Promise<void> {
@@ -96,11 +136,17 @@ export class MaterialIntakeFormComponent implements OnInit {
     this.loading = true;
     try {
       const raw = this.materialIntakeForm.getRawValue();
+
+      const finalSource = await this.sourceService.getOrCreate(raw.sourceLocation);
+      this.sourceList.set(await this.sourceService.getAll());
+
       const payload = {
         customerId: raw.customerId,
         customerName: raw.customerName,
         locationId: raw.locationId,
         locationName: raw.locationName,
+        sourceLocation: finalSource,
+        sourceLocationName: finalSource,
         quantity: Number(raw.quantity),
         unit: raw.unit,
         date: raw.date,

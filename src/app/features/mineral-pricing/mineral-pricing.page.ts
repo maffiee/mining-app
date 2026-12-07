@@ -7,6 +7,8 @@ import { MineralPricingService, MineralPricing } from './mineral-pricing.service
 import { MineralPricingFormComponent } from './mineral-pricing-form/mineral-pricing-form.component';
 import { ToastService } from 'src/app/core/services/toast';
 import { AlertService } from 'src/app/core/services/alert';
+import { SyncService } from 'src/app/core/services/sync.service';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-mineral-pricing',
@@ -19,27 +21,37 @@ export class MineralPricingPage implements OnInit {
   private dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly alert = inject(AlertService);
+  private readonly sync = inject(SyncService);
 
   pricings: MineralPricing[] = [];
   filtered: MineralPricing[] = [];
   search = '';
   loading = true;
 
-  async ngOnInit(){ await this.load(); }
+  async ngOnInit(){
+    // FIX: Sync first, then load from local. Was only loading local, so new tab was empty.
+    if (navigator.onLine) {
+      await this.sync.syncCollection('mineralPricing').catch(() => {});
+      await this.sync.syncCollection('mineral_pricing').catch(() => {});
+      await this.sync.syncCollection('pricing').catch(() => {});
+    }
+    await this.load();
+  }
+
 
   async load(){
     this.loading = true;
-    try {
-      this.pricings = await this.service.getAll();
-      this.filtered = [...this.pricings];
-    } catch(e){ console.error(e); }
-    this.loading = false;
+    this.service.getAll().subscribe((list: MineralPricing[]) => {
+      this.pricings = list;
+      this.filter();
+      this.loading = false;
+    });
   }
 
   filter(){
     const t = (this.search || '').toLowerCase().trim();
     if(!t){ this.filtered=[...this.pricings]; return; }
-    this.filtered = this.pricings.filter(p => 
+    this.filtered = this.pricings.filter(p =>
       (p.mineralName || '').toLowerCase().includes(t) || (p.locationName || '').toLowerCase().includes(t)
     );
   }

@@ -1,0 +1,113 @@
+
+<div class="w-full bg-white p-5">
+
+  <!-- HEADER -->
+  <div class="mb-5">
+    <h2 class="text-lg font-semibold tracking-tight text-[#1D1D1F]">
+      {{ data.mode === 'create' ? 'Add User' : 'Edit User' }}
+    </h2>
+    <p class="mt-1 text-xs text-[#6E6E73]">
+      {{ data.mode === 'create' ? 'Create a login account for a staff member.' : 'Update user role and account details.' }}
+    </p>
+  </div>
+
+  <!-- FORM -->
+  <div class="space-y-3.5">
+
+    <!-- FULL NAME -->
+    <input
+      [(ngModel)]="fullName"
+      type="text"
+      placeholder="Full name"
+      class="h-10 w-full rounded-lg border border-[#E5E5E7] bg-white px-3 text-sm text-[#1D1D1F] outline-none transition focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10"
+    />
+
+    <!-- EMAIL -->
+    <input
+      [(ngModel)]="email"
+      type="email"
+      placeholder="Email address"
+      [disabled]="data.mode === 'edit'"
+      class="h-10 w-full rounded-lg border border-[#E5E5E7] bg-white px-3 text-sm text-[#1D1D1F] outline-none transition focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10 disabled:bg-[#F5F5F7] disabled:text-[#888]"
+    />
+
+    <!-- PHONE + PASSWORD -->
+    <div class="grid grid-cols-2 gap-3">
+
+      <input
+        [(ngModel)]="phone"
+        type="tel"
+        placeholder="Phone number"
+        class="h-10 w-full min-w-0 rounded-lg border border-[#E5E5E7] bg-white px-2.5 text-sm text-[#1D1D1F] outline-none transition focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10"
+      />
+
+      @if (data.mode === 'create') {
+        <input
+          [(ngModel)]="password"
+          type="text"
+          placeholder="Temporary password"
+          class="h-10 w-full min-w-0 rounded-lg border border-[#E5E5E7] bg-white px-2.5 text-sm text-[#1D1D1F] outline-none transition focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10"
+        />
+      }
+
+    </div>
+
+    @if (data.mode === 'create') {
+      <p class="text-[11px] text-[#8A8A8A]">
+        Share these login credentials with the staff member.
+      </p>
+    }
+
+    <!-- LOCATION + ROLE -->
+    <div class="grid grid-cols-2 gap-3">
+
+      <select
+        [(ngModel)]="location"
+        class="h-10 w-full min-w-0 rounded-lg border border-[#E5E5E7] bg-white px-2.5 text-sm text-[#1D1D1F] outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10"
+      >
+        <option value="Unassigned">Location / Site</option>
+        @for(loc of data.locations; track loc.id) {
+          <option [value]="loc.name">{{loc.name}}</option>
+        }
+      </select>
+
+      <select
+        [(ngModel)]="role"
+        class="h-10 w-full min-w-0 rounded-lg border border-[#E5E5E7] bg-white px-2.5 text-sm text-[#1D1D1F] outline-none focus:border-[#B89E65] focus:ring-2 focus:ring-[#B89E65]/10"
+      >
+        @for(r of presetRoles; track r.value) {
+          <option [value]="r.value">{{r.label}}</option>
+        }
+      </select>
+
+    </div>
+
+    @if(!data.locations?.length) {
+      <p class="text-[11px] text-orange-600">
+        No locations available. Create a location first or keep Unassigned.
+      </p>
+    }
+
+  </div>
+
+  <!-- FOOTER ACTIONS -->
+  <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#EEEEF0] pt-4">
+
+    <button
+      (click)="close()"
+      class="h-9 rounded-lg border border-[#E5E5E7] bg-white px-4 text-xs font-medium text-[#444] hover:bg-[#F5F5F7] transition-colors"
+    >
+      Cancel
+    </button>
+
+    <button
+      (click)="save()"
+      [disabled]="saving"
+      class="h-9 rounded-lg bg-[#1D1D1F] px-5 text-xs font-semibold text-white hover:bg-[#333] disabled:opacity-50 transition-colors"
+    >
+      {{ saving ? 'Saving...' : (data.mode === 'create' ? 'Add User' : 'Save Changes') }}
+    </button>
+
+  </div>
+
+</div>

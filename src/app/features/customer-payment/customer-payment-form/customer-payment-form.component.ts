@@ -52,12 +52,9 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    // Keep existing reactive behaviour, but route through selectSettlement()
-    // so manual dropdown change and programmatic pre-select use the same path.
     this.subs.add(
       this.form.controls.settlementId.valueChanges.subscribe((id) => {
         if (!id) return;
-        // Avoid re-selecting if already selected (prevents loop from selectSettlement)
         if (this.selectedSettlement()?.id === id) return;
         this.selectSettlement(id);
       })
@@ -72,18 +69,13 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadSettlements();
-
-    // --- FIX 1: honour incoming settlement immediately ---
-    // Don't wait for Firestore list. Seed it so the form shows instantly.
     const incoming = this.dialogData?.settlement;
     const incomingId = this.dialogData?.settlementId || incoming?.id;
 
     if (incoming) {
       this.upsertSettlementIntoList(incoming);
-      // Select now — selectSettlement() falls back to dialogData if list lookup fails
       this.selectSettlement(incoming.id);
     } else if (incomingId) {
-      // Only ID was passed (e.g. direct navigation) — try list, else fetch below
       this.selectSettlement(incomingId);
     }
   }
@@ -103,23 +95,18 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
     this.subs.add(
       this.settlementService.getAll().subscribe({
         next: (settlements) => {
-          // Keep only unpaid for manual selection, but ALWAYS keep incoming
           const unpaid = (settlements as CustomerSettlement[]).filter(
             (s) => Number(s.balance ?? 0) > 0
           );
 
           const incoming = this.dialogData?.settlement;
           if (incoming && !unpaid.some((s) => s.id === incoming.id)) {
-            // Incoming may be newly created and not yet in the snapshot,
-            // or may have balance 0 — still show it so user sees context.
-            // Save will be blocked by validation if balance <= 0.
             unpaid.unshift(incoming);
           }
 
           this.settlements.set(unpaid);
           this.loadingSettlements.set(false);
 
-          // --- FIX 2: resolve race — if incoming arrived after list, select now ---
           const incomingId = this.dialogData?.settlementId || incoming?.id;
           if (incomingId && !this.selectedSettlement()) {
             this.selectSettlement(incomingId);
@@ -127,33 +114,35 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.loadingSettlements.set(false);
-          // If list fails, we still have dialogData settlement seeded in ngOnInit
-          // so the form remains usable.
         },
       })
     );
   }
 
-  /**
-   * Single place to select a settlement — mirrors selectProcessing() in Settlement Form.
-   * Falls back to dialogData.settlement if list hasn't loaded yet.
-   */
-   selectSettlement(id: string): void {
+  // FIXED: retry 5 times, not once
+  async selectSettlement(id: string): Promise<void> {
     if (!id) return;
 
-    const settlement =
+    let settlement =
       this.settlements().find((item) => item.id === id) ||
       (this.dialogData?.settlement?.id === id ? this.dialogData.settlement : undefined);
 
     if (!settlement) {
-      // List not loaded yet and no dialogData fallback — will be retried
-      // in loadSettlements() when the list arrives.
-      return;
+      for (let attempt = 0; attempt < 5 && !settlement; attempt++) {
+        try {
+          const fromDb = await this.settlementService.getById(id);
+          if (fromDb) {
+            this.upsertSettlementIntoList(fromDb);
+            settlement = fromDb;
+          }
+        } catch { settlement = undefined; }
+        if (!settlement) await new Promise(r => setTimeout(r, 200));
+      }
     }
 
+    if (!settlement) return;
+
     this.selectedSettlement.set(settlement);
-    // Use emitEvent: false to avoid re-triggering valueChanges loop.
-    // We already set selectedSettlement directly above.
     if (this.form.controls.settlementId.value !== id) {
       this.form.controls.settlementId.setValue(id, { emitEvent: false });
     }
@@ -184,8 +173,6 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Use fresh balance from selected settlement — this is the value
-    // the transaction will re-validate against. Prevents overpay in UI.
     const currentBalance = Number(settlement.balance ?? 0);
     if (currentBalance <= 0) {
       this.toast.error('This settlement is already fully paid');
@@ -198,16 +185,16 @@ export class CustomerPaymentFormComponent implements OnInit, OnDestroy {
 
     this.saving.set(true);
     try {
-      // SINGLE WRITER: PaymentService.create() does in ONE transaction:
-      // create payment + update settlement (amountPaid/balance/status) + audit + expense
-      // Do NOT also call SettlementService.updatePayment() — that would duplicate.
+      // FIXED: pass location through - was missing, payment had blank location
       await this.paymentService.create({
         settlementId: settlement.id,
         customerId: settlement.customerId,
         customerName: settlement.customerName,
+        locationId: settlement.locationId,
+        locationName: settlement.locationName,
         settlementAmount: settlement.totalAmount,
         amountPaid: amount,
-        balance: currentBalance - amount, // kept for old UI compat, transaction recalculates
+        balance: currentBalance - amount,
         paymentMethod: values.paymentMethod,
         paymentDate: values.paymentDate,
         reference: values.reference || undefined,

@@ -1,7 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { addDoc, collection, deleteDoc, doc, Firestore, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from '@angular/fire/firestore';
+import { Observable, BehaviorSubject } from 'rxjs';
 import { AuditLogService } from 'src/app/core/services/audit-log.service';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { DatabaseService } from '../../core/services/database.service';
+import { OutboxService } from '../../core/services/outbox.service';
+import { SyncService } from '../../core/services/sync.service';
 
 export interface Minerals {
   id?: string;
@@ -14,12 +17,14 @@ export interface Minerals {
 
 @Injectable({ providedIn: 'root' })
 export class MineralListService {
-  private readonly firestore = inject(Firestore);
-  private COL_PATH = 'minerals';
+  private readonly db = inject(DatabaseService);
+  private readonly outbox = inject(OutboxService);
+  private readonly sync = inject(SyncService);
   private readonly authService = inject(AuthService);
   private readonly auditLogService = inject(AuditLogService);
 
-  private col() { return collection(this.firestore, this.COL_PATH); }
+  private readonly recordsSubject = new BehaviorSubject<Minerals[]>([]);
+  private isLoading = false;
 
   private get currentUser(): string {
     const user: any = this.authService.user();
@@ -28,54 +33,90 @@ export class MineralListService {
     return user.email || user.uid || 'system';
   }
 
+  private normalize(item: any): Minerals {
+    return {
+      id: item.id ?? '',
+      name: item.name ?? '',
+      isActive: item.isActive === 0 ? false : true,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      createdBy: item.createdBy ?? 'system',
+    };
+  }
+
+  async getAll(): Promise<Minerals[]> {
+    await this.reload();
+    return this.recordsSubject.value;
+  }
+
+  getAllObservable(): Observable<Minerals[]> {
+    this.reload();
+    return this.recordsSubject.asObservable();
+  }
+
+  async reload(): Promise<void> {
+    if (this.isLoading) return;
+    this.isLoading = true;
+    try {
+      await this.db.waitReady();
+      const rows = await this.db.query(`SELECT * FROM minerals ORDER BY createdAt DESC`);
+      this.recordsSubject.next(rows.map((r: any) => this.normalize(r)));
+    } finally { this.isLoading = false; }
+  }
+
+  private refresh() { this.reload(); }
+  private triggerSync() { this.sync.syncAll().catch(() => {}); }
+  private logAudit(entry: any) { this.auditLogService.log(entry).catch(() => {}); }
+
   async createMinerals(data: { name: string; isActive?: boolean }): Promise<string> {
+    await this.db.waitReady();
     const name = data.name.trim();
     if (!name) throw new Error('Mineral name is required');
     if (name.length < 2) throw new Error('Name too short');
 
-    const q = query(this.col(), where('name', '==', name));
-    const exist = await getDocs(q);
-    if (!exist.empty) throw new Error(`Mineral "${name}" already exists`);
+    const exist = await this.db.query(`SELECT * FROM minerals WHERE name = ?`, [name]);
+    if (exist.length) throw new Error(`Mineral "${name}" already exists`);
 
-    const ref = await addDoc(this.col(), {
-      name,
-      isActive: data.isActive ?? true,
-      createdAt: serverTimestamp(),
-      createdBy: this.currentUser,
-      updatedAt: serverTimestamp(),
-    });
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const full: any = { id, name, isActive: data.isActive ?? true, createdAt: now, createdBy: this.currentUser, updatedAt: now };
 
-    await this.auditLogService.log({
-      action: 'CREATE',
-      collection: this.COL_PATH,
-      recordId: ref.id,
-      description: `Created mineral ${name}`
-    });
-    return ref.id;
-  }
+    await this.db.run(
+      `INSERT INTO minerals (id, name, isActive, createdAt, updatedAt, createdBy, sync_status) VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+      [id, name, (data.isActive ?? true) ? 1 : 0, now, now, this.currentUser]
+    );
 
-  async getAll(): Promise<Minerals[]> {
-    const q = query(this.col(), orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...d.data() } as Minerals));
+    await this.outbox.add('minerals', id, 'CREATE', full);
+    this.logAudit({ action: 'CREATE', collection: 'minerals', recordId: id, description: `Created mineral ${name}` });
+    this.refresh();
+    this.triggerSync();
+    return id;
   }
 
   async updateMineral(id: string, data: Partial<Minerals>): Promise<void> {
-    const ref = doc(this.firestore, `${this.COL_PATH}/${id}`);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('Mineral not found');
-    const payload: any = { updatedAt: serverTimestamp() };
+    await this.db.waitReady();
+    const rows = await this.db.query(`SELECT * FROM minerals WHERE id = ?`, [id]);
+    if (!rows.length) throw new Error('Mineral not found');
+
+    const payload: any = { updatedAt: new Date().toISOString() };
     if (data.name !== undefined) {
       const name = data.name.trim();
       if (!name) throw new Error('Name cannot be empty');
-      const q = query(this.col(), where('name', '==', name), limit(1));
-      const exists = await getDocs(q);
-      if (exists.docs.some(d => d.id !== id)) throw new Error(`Mineral "${name}" already exists`);
+      const exists = await this.db.query(`SELECT * FROM minerals WHERE name = ?`, [name]);
+      if (exists.some((d: any) => d.id !== id)) throw new Error(`Mineral "${name}" already exists`);
       payload.name = name;
     }
-    if (data.isActive !== undefined) payload.isActive = data.isActive;
-    await updateDoc(ref, payload);
-    await this.auditLogService.log({ action: 'UPDATE', collection: this.COL_PATH, recordId: id, description: `Updated mineral ${id}` });
+    if (data.isActive !== undefined) payload.isActive = data.isActive ? 1 : 0;
+
+    const keys = Object.keys(payload);
+    const setClause = keys.map(k => `${k} = ?`).join(', ') + `, sync_status = 'pending'`;
+    const values = keys.map(k => payload[k]);
+    await this.db.run(`UPDATE minerals SET ${setClause} WHERE id = ?`, [...values, id]);
+
+    await this.outbox.add('minerals', id, 'UPDATE', { id, ...payload, isActive: data.isActive });
+    this.logAudit({ action: 'UPDATE', collection: 'minerals', recordId: id, description: `Updated mineral ${id}` });
+    this.refresh();
+    this.triggerSync();
   }
 
   async toggleActive(id: string, isActive: boolean): Promise<void> {
@@ -83,10 +124,20 @@ export class MineralListService {
   }
 
   async deleteMineral(id: string): Promise<void> {
-    const ref = doc(this.firestore, `${this.COL_PATH}/${id}`);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('Mineral not found');
-    await deleteDoc(ref);
-    await this.auditLogService.log({ action: 'DELETE', collection: this.COL_PATH, recordId: id, description: `Deleted mineral ${id}` });
+    await this.db.waitReady();
+    const rows = await this.db.query(`SELECT * FROM minerals WHERE id = ?`, [id]);
+    if (!rows.length) throw new Error('Mineral not found');
+    await this.db.run(`DELETE FROM minerals WHERE id = ?`, [id]);
+    await this.outbox.add('minerals', id, 'DELETE', { id });
+    this.logAudit({ action: 'DELETE', collection: 'minerals', recordId: id, description: `Deleted mineral ${id}` });
+    this.refresh();
+    this.triggerSync();
+  }
+
+  async getById(id: string): Promise<Minerals | null> {
+    await this.db.waitReady();
+    const rows = await this.db.query(`SELECT * FROM minerals WHERE id = ?`, [id]);
+    if (!rows.length) return null;
+    return this.normalize(rows[0]);
   }
 }

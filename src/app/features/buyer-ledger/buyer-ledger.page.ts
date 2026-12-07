@@ -7,6 +7,7 @@ import { WhatsappService } from '../../core/services/whatsapp.service';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { ToastService} from "../../core/services/toast";
 import { AlertService} from "../../core/services/alert";
+import { SyncService } from 'src/app/core/services/sync.service';
 
 @Component({
   selector: 'app-buyer-ledger',
@@ -20,6 +21,8 @@ export class BuyerLedgerPage {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly alerts = inject(AlertService);
+  private readonly sync = inject(SyncService);
+
 
   showPayModal = signal(false);
   selectedBuyer = signal<any>(null);
@@ -31,6 +34,18 @@ export class BuyerLedgerPage {
 
   buyers = toSignal(this.buyerService.getAll(), { initialValue: [] as any[] });
   ledgers = toSignal(this.buyerService.getAllLedgers(), { initialValue: [] as any[] });
+
+  // FIX: New tab has empty local DB. Must sync on open, then reload.
+  async ngOnInit() {
+    if (navigator.onLine) {
+      await this.sync.syncCollection('buyers').catch(() => {});
+      await this.sync.syncCollection('buyerLedger').catch(() => {});
+      await this.sync.syncCollection('mineralSales').catch(() => {});
+    }
+    const s: any = this.buyerService as any;
+    if (s.reload) await s.reload().catch(() => {});
+    if (s.reloadLedgers) await s.reloadLedgers().catch(() => {});
+  }
 
   totalDebt = computed(() => this.buyers().reduce((s: number, b: any) => s + (b.balance > 0 ? b.balance : 0), 0));
   debtors = computed(() => this.buyers().filter((b: any) => b.balance > 0).sort((a: any,b: any) => b.balance - a.balance));

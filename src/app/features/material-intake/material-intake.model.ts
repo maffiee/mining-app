@@ -11,4 +11,7 @@ export interface MaterialIntake {
   status: 'pending' | 'processing' | 'completed';
   createdAt?: any;
   createdBy?: string;
+
+  sourceLocation: string; // NEW - where mined, e.g. Lagos
+  sourceLocationName: string; // NEW - same, for display
 }

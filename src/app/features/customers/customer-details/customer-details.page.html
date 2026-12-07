@@ -1,13 +1,212 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>customer-details</ion-title>
+    <ion-title>Customer Details</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <ion-header collapse="condense">
-    <ion-toolbar>
-      <ion-title size="large">customer-details</ion-title>
-    </ion-toolbar>
-  </ion-header>
+  <div class="min-h-full bg-[#F2F0EC] p-4 sm:p-6">
+    <div class="mx-auto max-w-7xl">
+
+      <button (click)="goBack()" class="mb-4 rounded-full bg-white border border-[#E5E5E7] px-4 py-2 text-xs font-semibold">
+        ← Back to Customers
+      </button>
+
+      @if (loading()) {
+        <p class="text-center text-sm text-[#6E6E73] py-10">Loading...</p>
+      } @else if (customer()) {
+
+        <!-- PROFILE CARD -->
+        <div class="rounded-3xl border border-[#E5E5E7] bg-white p-5">
+          <div class="flex items-start gap-4">
+            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#B0583A] text-white text-xl font-semibold">
+              {{ customer().name.charAt(0).toUpperCase() }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <h1 class="text-xl font-semibold truncate">{{ customer().name }}</h1>
+              <p class="mt-0.5 text-sm text-[#6E6E73]">{{ customer().location || customer().address || 'No location' }}</p>
+              <span class="mt-2 inline-block rounded-full px-2.5 py-1 text-xs {{ statusClass(customer().status || 'active') }}">{{ customer().status || 'active' }}</span>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-2 gap-2.5 text-sm">
+            <div class="rounded-3xl bg-[#F2F0EC] p-3"><p class="text-xs text-[#6E6E73]">Phone</p><p class="mt-0.5 font-medium">{{ customer().phone || '—' }}</p></div>
+            <div class="rounded-3xl bg-[#F2F0EC] p-3"><p class="text-xs text-[#6E6E73]">WhatsApp</p><p class="mt-0.5 font-medium">{{ customer().whatsapp || customer().phone || '—' }}</p></div>
+            <div class="rounded-3xl bg-[#F2F0EC] p-3"><p class="text-xs text-[#6E6E73]">Email</p><p class="mt-0.5 font-medium truncate">{{ customer().email || '—' }}</p></div>
+            <div class="rounded-3xl bg-[#F2F0EC] p-3"><p class="text-xs text-[#6E6E73]">Address</p><p class="mt-0.5 font-medium truncate">{{ customer().address || '—' }}</p></div>
+          </div>
+
+          @if (customer().notes) {
+            <div class="mt-3 rounded-3xl bg-[#FFFBEB] p-3 text-sm"><p class="text-xs text-[#6E6E73]">Notes</p><p class="mt-0.5">{{ customer().notes }}</p></div>
+          }
+
+          <div class="mt-4 flex gap-2.5">
+            <button (click)="callCustomer()" class="flex-1 rounded-full bg-[#1D1D1F] px-4 py-2.5 text-sm font-medium text-white">Call</button>
+            <button (click)="whatsappCustomer()" class="flex-1 rounded-full bg-[#25D366] px-4 py-2.5 text-sm font-medium text-white">WhatsApp</button>
+          </div>
+
+        <div class="mt-2.5 flex gap-2.5">
+          <button (click)="downloadStatementPDF()" class="flex-1 rounded-full bg-[#B0583A] px-4 py-2.5 text-sm font-medium text-white">Download PDF Statement</button>
+          <button (click)="downloadStatementExcel()" class="flex-1 rounded-full bg-[#1D7A4D] px-4 py-2.5 text-sm font-medium text-white">Download Excel Statement</button>
+        </div>
+        <div class="mt-2.5">
+          <button (click)="shareStatementWhatsApp()" class="w-full rounded-full bg-[#F2F0EC] px-4 py-2.5 text-sm font-medium">Share Statement on WhatsApp</button>
+        </div>
+        </div>
+
+        <!-- TOTALS -->
+        <div class="mt-3 grid grid-cols-3 gap-2.5">
+          <div class="rounded-3xl border border-[#E5E5E7] bg-white p-4"><p class="text-xs text-[#6E6E73]">Intake</p><p class="mt-1 text-lg font-semibold">{{ totalIntakeKg() | number:'1.1-1' }} kg</p><p class="text-xs text-[#6E6E73]">{{ intakes().length }} records</p></div>
+          <div class="rounded-3xl border border-[#E5E5E7] bg-white p-4"><p class="text-xs text-[#6E6E73]">Settlement</p><p class="mt-1 text-lg font-semibold">₦{{ totalSettlement() | number:'1.0-0' }}</p><p class="text-xs text-[#6E6E73]">{{ settlements().length }} records</p></div>
+          <div class="rounded-3xl border border-[#E5E5E7] bg-white p-4"><p class="text-xs text-[#6E6E73]">Paid / Balance</p><p class="mt-1 text-lg font-semibold">₦{{ totalPaid() | number:'1.0-0' }}</p><p class="text-xs font-medium" [class.text-red-600]="balance() > 0">Balance: ₦{{ balance() | number:'1.0-0' }}</p></div>
+        </div>
+
+        <!-- TRANSACTION HISTORY -->
+        <div class="mt-3 rounded-3xl border border-[#E5E5E7] bg-white p-4">
+          <div class="mb-4">
+            <h2 class="font-semibold">Transaction History</h2>
+            <p class="mt-0.5 text-xs text-[#6E6E73]">View this customer's transaction records</p>
+          </div>
+
+          <!-- HISTORY TABS -->
+          <div class="flex gap-1.5 overflow-x-auto pb-2">
+            <button (click)="selectedHistoryTab.set('intake')" [class.bg-[#B0583A]]="selectedHistoryTab() === 'intake'" [class.text-white]="selectedHistoryTab() === 'intake'" [class.bg-[#F2F0EC]]="selectedHistoryTab() !== 'intake'" [class.text-[#6E6E73]]="selectedHistoryTab() !== 'intake'" class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition">Intake</button>
+            <button (click)="selectedHistoryTab.set('processing')" [class.bg-[#B0583A]]="selectedHistoryTab() === 'processing'" [class.text-white]="selectedHistoryTab() === 'processing'" [class.bg-[#F2F0EC]]="selectedHistoryTab() !== 'processing'" [class.text-[#6E6E73]]="selectedHistoryTab() !== 'processing'" class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition">Processing</button>
+            <button (click)="selectedHistoryTab.set('settlement')" [class.bg-[#B0583A]]="selectedHistoryTab() === 'settlement'" [class.text-white]="selectedHistoryTab() === 'settlement'" [class.bg-[#F2F0EC]]="selectedHistoryTab() !== 'settlement'" [class.text-[#6E6E73]]="selectedHistoryTab() !== 'settlement'" class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition">Settlements</button>
+            <button (click)="selectedHistoryTab.set('payments')" [class.bg-[#B0583A]]="selectedHistoryTab() === 'payments'" [class.text-white]="selectedHistoryTab() === 'payments'" [class.bg-[#F2F0EC]]="selectedHistoryTab() !== 'payments'" [class.text-[#6E6E73]]="selectedHistoryTab() !== 'payments'" class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition">Payments</button>
+          </div>
+
+          <div class="mt-3">
+
+            <!-- ============ INTAKE ============ -->
+            @if (selectedHistoryTab() === 'intake') {
+              <div>
+                <div class="flex items-center justify-between"><h3 class="font-semibold text-sm">Intake History</h3><span class="text-xs text-[#6E6E73]">{{ intakes().length }} records</span></div>
+                @if (!intakes().length) { <p class="mt-3 text-sm text-[#6E6E73]">No intake yet.</p> }
+                <div class="hidden md:block overflow-x-auto mt-3">
+                  <table class="w-full text-sm">
+                    <thead><tr class="border-b border-[#F2F0EC] text-left text-xs text-[#6E6E73]"><th class="py-2 pr-2 font-medium">Date / Time</th><th class="py-2 pr-2 font-medium">Shed</th><th class="py-2 pr-2 font-medium">Source</th><th class="py-2 pr-2 font-medium">Qty</th><th class="py-2 font-medium">Status</th></tr></thead>
+                    <tbody>
+                      @for (r of intakes(); track $index) {
+                        <tr class="border-b border-[#F2F0EC]"><td class="py-2.5 pr-2 whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</td><td class="py-2.5 pr-2">{{ r.locationName || r.location || '—' }}</td><td class="py-2.5 pr-2">{{ r.sourceLocation || r.sourceLocationName || '—' }}</td><td class="py-2.5 pr-2 font-medium">{{ r.quantity || 0 }} kg</td><td class="py-2.5"><span class="rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'pending') }}">{{ r.status || 'pending' }}</span></td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="md:hidden">
+                  @for (r of intakes(); track $index) {
+                    <div class="mt-2 rounded-3xl bg-[#F2F0EC] p-3 text-sm">
+                      <div class="flex justify-between gap-2"><span class="font-medium">{{ formatDateTime(r.createdAt) }}</span><span class="font-semibold">{{ r.quantity || 0 }} kg</span></div>
+                      <p class="mt-1 text-xs text-[#6E6E73]">Shed: {{ r.locationName || r.location || '—' }} • Source: {{ r.sourceLocation || r.sourceLocationName || '—' }}</p>
+                      <span class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'pending') }}">{{ r.status || 'pending' }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- ============ PROCESSING ============ -->
+            @if (selectedHistoryTab() === 'processing') {
+              <div>
+                <div class="flex items-center justify-between"><h3 class="font-semibold text-sm">Processing History</h3><span class="text-xs text-[#6E6E73]">{{ processings().length }} records</span></div>
+                <p class="mt-1 text-xs text-[#6E6E73]">{{ totalOutputKg() | number:'1.1-1' }} kg total output</p>
+                @if (!processings().length) { <p class="mt-3 text-sm text-[#6E6E73]">No processing yet.</p> }
+                <div class="hidden md:block overflow-x-auto mt-3">
+                  <table class="w-full text-sm">
+                    <thead><tr class="border-b border-[#F2F0EC] text-left text-xs text-[#6E6E73]"><th class="py-2 pr-2 font-medium">Date / Time</th><th class="py-2 pr-2 font-medium">Shed</th><th class="py-2 pr-2 font-medium">Source</th><th class="py-2 pr-2 font-medium">Mineral</th><th class="py-2 pr-2 font-medium">In → Out</th><th class="py-2 pr-2 font-medium">Recovery</th><th class="py-2 font-medium">Status</th></tr></thead>
+                    <tbody>
+                      @for (r of processings(); track $index) {
+                        <tr class="border-b border-[#F2F0EC] align-top">
+                          <td class="py-2.5 pr-2 whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</td>
+                          <td class="py-2.5 pr-2">{{ r.locationName || '—' }}</td>
+                          <td class="py-2.5 pr-2">{{ r.sourceLocation || r.sourceLocationName || '—' }}</td>
+                          <td class="py-2.5 pr-2">{{ processingMineralsText(r) }}</td>
+                          <td class="py-2.5 pr-2 font-medium whitespace-nowrap">{{ r.inputQuantity || 0 }} → {{ r.totalOutputQuantity || 0 }} kg</td>
+                          <td class="py-2.5 pr-2 whitespace-nowrap">{{ r.recoveryRate | number:'1.0-0' }}%<br><span class="text- text-[#6E6E73]">Waste {{ r.wastage || 0 }} kg</span></td>
+                          <td class="py-2.5"><span class="rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'completed') }}">{{ r.status || 'completed' }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="md:hidden">
+                  @for (r of processings(); track $index) {
+                    <div class="mt-2 rounded-3xl bg-[#F2F0EC] p-3 text-sm">
+                      <div class="flex justify-between gap-2"><span class="font-medium">{{ formatDateTime(r.createdAt) }}</span><span class="font-semibold">{{ r.inputQuantity || 0 }} → {{ r.totalOutputQuantity || 0 }} kg</span></div>
+                      <p class="mt-1 text-xs">{{ processingMineralsText(r) }}</p>
+                      <p class="mt-1 text-xs text-[#6E6E73]">Shed: {{ r.locationName || '—' }} • Source: {{ r.sourceLocation || r.sourceLocationName || '—' }} • Recovery: {{ r.recoveryRate | number:'1.0-0' }}% • Waste: {{ r.wastage || 0 }} kg</p>
+                      <span class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'completed') }}">{{ r.status || 'completed' }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- ============ SETTLEMENT ============ -->
+            @if (selectedHistoryTab() === 'settlement') {
+              <div>
+                <div class="flex items-center justify-between"><h3 class="font-semibold text-sm">Settlement History</h3><span class="text-xs text-[#6E6E73]">{{ settlements().length }} records</span></div>
+                @if (!settlements().length) { <p class="mt-3 text-sm text-[#6E6E73]">No settlement yet.</p> }
+                <div class="hidden md:block overflow-x-auto mt-3">
+                  <table class="w-full text-sm">
+                    <thead><tr class="border-b border-[#F2F0EC] text-left text-xs text-[#6E6E73]"><th class="py-2 pr-2 font-medium">Date / Time</th><th class="py-2 pr-2 font-medium">Shed</th><th class="py-2 pr-2 font-medium">Source</th><th class="py-2 pr-2 font-medium">Mineral</th><th class="py-2 pr-2 font-medium">Qty</th><th class="py-2 pr-2 font-medium">Total</th><th class="py-2 font-medium">Status</th></tr></thead>
+                    <tbody>
+                      @for (r of settlements(); track $index) {
+                        <tr class="border-b border-[#F2F0EC]">
+                          <td class="py-2.5 pr-2 whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</td>
+                          <td class="py-2.5 pr-2">{{ r.locationName || r.location || '—' }}</td>
+                          <td class="py-2.5 pr-2">{{ r.sourceLocation || r.sourceLocationName || '—' }}</td>
+                          <td class="py-2.5 pr-2 font-medium">{{ settlementMineral(r) }}</td>
+                          <td class="py-2.5 pr-2">{{ r.totalQuantity || r.quantity || 0 }} kg</td>
+                          <td class="py-2.5 pr-2 font-medium">₦{{ (r.total || r.amount || r.totalAmount || 0) | number:'1.0-0' }}</td>
+                          <td class="py-2.5"><span class="rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'pending') }}">{{ r.status || 'pending' }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="md:hidden">
+                  @for (r of settlements(); track $index) {
+                    <div class="mt-2 rounded-3xl bg-[#F2F0EC] p-3 text-sm">
+                      <div class="flex justify-between gap-2"><span class="font-medium">{{ formatDateTime(r.createdAt) }} • {{ settlementMineral(r) }}</span><span class="font-semibold">₦{{ (r.total || r.amount || r.totalAmount || 0) | number:'1.0-0' }}</span></div>
+                      <p class="mt-1 text-xs text-[#6E6E73]">Shed: {{ r.locationName || r.location || '—' }} • Source: {{ r.sourceLocation || r.sourceLocationName || '—' }} • Qty: {{ r.totalQuantity || r.quantity || 0 }} kg</p>
+                      <span class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'pending') }}">{{ r.status || 'pending' }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- ============ PAYMENTS ============ -->
+            @if (selectedHistoryTab() === 'payments') {
+              <div>
+                <div class="flex items-center justify-between"><h3 class="font-semibold text-sm">Payment History</h3><span class="text-xs text-[#6E6E73]">{{ payments().length }} records</span></div>
+                @if (!payments().length) { <p class="mt-3 text-sm text-[#6E6E73]">No payment yet.</p> }
+                <div class="hidden md:block overflow-x-auto mt-3">
+                  <table class="w-full text-sm">
+                    <thead><tr class="border-b border-[#F2F0EC] text-left text-xs text-[#6E6E73]"><th class="py-2 pr-2 font-medium">Date / Time</th><th class="py-2 pr-2 font-medium">Method</th><th class="py-2 pr-2 font-medium">Shed</th><th class="py-2 pr-2 font-medium">Amount</th><th class="py-2 font-medium">Status</th></tr></thead>
+                    <tbody>
+                      @for (r of payments(); track $index) {
+                        <tr class="border-b border-[#F2F0EC]"><td class="py-2.5 pr-2 whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</td><td class="py-2.5 pr-2">{{ r.method || r.paymentMethod || 'Cash' }}</td><td class="py-2.5 pr-2">{{ r.locationName || r.location || '—' }}</td><td class="py-2.5 pr-2 font-medium">₦{{ (r.amountPaid || r.amount || r.paidAmount || r.paid || 0) | number:'1.0-0' }}</td><td class="py-2.5"><span class="rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'paid') }}">{{ r.status || 'paid' }}</span></td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="md:hidden">
+                  @for (r of payments(); track $index) {
+                    <div class="mt-2 rounded-3xl bg-[#F2F0EC] p-3 text-sm">
+                      <div class="flex justify-between gap-2"><span class="font-medium">{{ formatDateTime(r.createdAt) }} • {{ r.method || r.paymentMethod || 'Cash' }}</span><span class="font-semibold">₦{{ (r.amountPaid || r.amount || r.paidAmount || r.paid || 0) | number:'1.0-0' }}</span></div>
+                      @if (r.locationName || r.location) { <p class="mt-1 text-xs text-[#6E6E73]">Shed: {{ r.locationName || r.location }}</p> }
+                      <span class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs {{ statusClass(r.status || 'paid') }}">{{ r.status || 'paid' }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+          </div>
+        </div>
+      }
+    </div>
+  </div>
 </ion-content>
